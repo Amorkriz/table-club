@@ -1,0 +1,172 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1000" height="750" viewBox="0 0 1000 750" preserveAspectRatio="xMidYMid slice">
+  <title>Tile Rummy</title>
+  <defs>
+    <!-- The field and the nap of a green card table. -->
+    <radialGradient id="pool" cx=".39" cy=".59" r=".72">
+      <stop stop-color="#479771"/>
+      <stop offset=".42" stop-color="#236e57"/>
+      <stop offset=".77" stop-color="#104838"/>
+      <stop offset="1" stop-color="#072f2a"/>
+    </radialGradient>
+    <radialGradient id="light" cx=".09" cy=".36" r=".63">
+      <stop stop-color="#f3df9b" stop-opacity=".17"/>
+      <stop offset="1" stop-color="#f3df9b" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="edge" cx=".48" cy=".43" r=".64">
+      <stop offset=".49" stop-color="#001c19" stop-opacity="0"/>
+      <stop offset="1" stop-color="#001c19" stop-opacity=".61"/>
+    </radialGradient>
+    <pattern id="cloth" patternUnits="userSpaceOnUse" width="6" height="6" patternTransform="rotate(14)">
+      <path d="m-.5 2.5 3-3M-.5 5.5l6-6M.5 6.5l6-6M3.5 6.5l3-3" stroke="#c6e5a1" opacity=".076" stroke-width="1"/>
+      <path d="m0 0 6 6M0 3l3 3M3 0l3 3" stroke="#001e1a" opacity=".17" stroke-width="1.15"/>
+    </pattern>
+    <filter id="fleece" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">
+      <feTurbulence type="fractalNoise" baseFrequency=".48 .64" numOctaves="3" seed="42"/>
+      <feColorMatrix values="0 0 0 0 .97 0 0 0 0 .91 0 0 0 0 .68 2.9 0 0 0 -1.18"/>
+    </filter>
+    <filter id="cloud" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">
+      <feTurbulence type="fractalNoise" baseFrequency=".018 .032" numOctaves="4" seed="17"/>
+      <feColorMatrix values="0 0 0 0 .013 0 0 0 0 .141 0 0 0 0 .115 3.2 0 0 0 -1.1"/>
+    </filter>
+    <filter id="blur" x="-100%" y="-100%" width="300%" height="300%"><feGaussianBlur stdDeviation="16"/></filter>
+    <filter id="low" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="5"/></filter>
+    <filter id="cast" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="2.3"/></filter>
+    <filter id="fall" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="1.7"/></filter>
+    <!-- The depth, bevel and polish of each tile. -->
+    <linearGradient id="side" x1="0" x2="1" y1=".48" y2=".52">
+      <stop stop-color="#a27f4c"/>
+      <stop offset=".018" stop-color="#e3c88d"/>
+      <stop offset=".05" stop-color="#fcdfaa"/>
+      <stop offset=".08" stop-color="#ddbf7e"/>
+      <stop offset=".19" stop-color="#cfad71"/>
+      <stop offset=".5" stop-color="#c5a266"/>
+      <stop offset=".89" stop-color="#a17c45"/>
+      <stop offset=".96" stop-color="#745428"/>
+      <stop offset="1" stop-color="#ae8e56"/>
+    </linearGradient>
+    <linearGradient id="sideDark">
+      <stop stop-color="#a97b45"/>
+      <stop offset=".08" stop-color="#b7935c"/>
+      <stop offset=".64" stop-color="#97703a"/>
+      <stop offset=".93" stop-color="#785427"/>
+      <stop offset="1" stop-color="#534226"/>
+    </linearGradient>
+    <linearGradient id="glaze" x1=".26" y1="0" x2=".61" y2="1">
+      <stop stop-color="#fffeef"/>
+      <stop offset=".37" stop-color="#fff7dc"/>
+      <stop offset=".91" stop-color="#f1dfb0"/>
+      <stop offset="1" stop-color="#e3ca8f"/>
+    </linearGradient>
+    <radialGradient id="shine" cx="0" cy=".05" r=".78">
+      <stop stop-color="#fff"/>
+      <stop offset=".48" stop-color="#fffff0" stop-opacity=".44"/>
+      <stop offset="1" stop-color="#fff6d8" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="bevel" x1=".15" y1="0" x2=".85" y2="1">
+      <stop stop-color="#fff"/>
+      <stop offset=".24" stop-color="#fffce6"/>
+      <stop offset=".66" stop-color="#f5de9b"/>
+      <stop offset="1" stop-color="#ae8742"/>
+    </linearGradient>
+    <linearGradient id="hole" x1=".16" x2=".61" y1="0" y2="1">
+      <stop stop-color="#845d27"/>
+      <stop offset=".21" stop-color="#ba9457"/>
+      <stop offset=".87" stop-color="#e6c88e"/>
+      <stop offset="1" stop-color="#fce6b4"/>
+    </linearGradient>
+    <linearGradient id="red" x1=".65" y1="0" x2=".35" y2="1">
+      <stop stop-color="#af2317"/><stop offset=".34" stop-color="#df4031"/>
+      <stop offset=".68" stop-color="#d03425"/><stop offset="1" stop-color="#a41f13"/>
+    </linearGradient>
+    <linearGradient id="blue" x1=".42" y1="0" x2=".58" y2="1">
+      <stop stop-color="#103978"/><stop offset=".37" stop-color="#1c64ae"/>
+      <stop offset=".66" stop-color="#145096"/><stop offset="1" stop-color="#143571"/>
+    </linearGradient>
+    <linearGradient id="yellow" x1=".65" y1="0" x2=".35" y2="1">
+      <stop stop-color="#ca620b"/><stop offset=".34" stop-color="#f5ac14"/>
+      <stop offset=".74" stop-color="#e6900a"/><stop offset="1" stop-color="#cb6e08"/>
+    </linearGradient>
+    <rect id="slab" x="-92" y="-125" width="184" height="250" rx="17"/>
+    <g id="shadows" fill="#001712">
+      <use xlink:href="#slab" x="30" y="66" opacity=".79" filter="url(#blur)"/>
+      <use xlink:href="#slab" x="16" y="41" opacity=".71" filter="url(#low)"/>
+      <use xlink:href="#slab" x="9" y="31" opacity=".88" filter="url(#cast)"/>
+    </g>
+    <g id="tile">
+      <use xlink:href="#slab" x="7" y="27" fill="#725531"/>
+      <use xlink:href="#slab" x="7" y="25" fill="url(#sideDark)"/>
+      <use xlink:href="#slab" x="6" y="22" fill="url(#side)"/>
+      <path d="M-92-101 -86-82V129L-92 108Z" fill="#f8dfaa"/>
+      <path d="M91-107 98-85V130L91 113Z" fill="#99703c"/>
+      <use xlink:href="#slab" x="2" y="6" fill="url(#side)"/>
+      <use xlink:href="#slab" y="3" fill="url(#bevel)"/>
+      <use xlink:href="#slab" fill="url(#bevel)"/>
+      <rect x="-89" y="-123" width="178" height="245" rx="15" fill="url(#glaze)"/>
+      <rect x="-88" y="-122" width="174" height="241" rx="15" fill="url(#shine)"/>
+      <path d="M-90-37v-67Q-90-123-74-123H51" fill="none" stroke="#fff" stroke-width="2.4" opacity=".91"/>
+      <path d="M-86-108q1-11 14-11h54" fill="none" stroke="#fff" stroke-width="3"/>
+      <path d="M-80 120Q-52 124 60 120" fill="none" stroke="#fff5c7" opacity=".8" stroke-width="1.3"/>
+      <circle cy="88" r="11.3" fill="#fff5c9"/>
+      <circle cy="86" r="10.8" fill="url(#hole)"/>
+      <path d="M-8 90q8 7 14 1" fill="none" stroke="#ffe7aa" opacity=".66"/>
+    </g>
+    <path id="seven" d="M-53-91H56V-76C20-30 11 1 9 56Q-9 64-26 57C-23 14-4-27 32-67H-22Q-36-67-40-57L-45-45H-56Z"/>
+    <g id="pips">
+      <use xlink:href="#seven" y="3.3" stroke="#fffde3" stroke-width="2.2" fill="#fffcdd"/>
+      <use xlink:href="#seven" y="-1.6" stroke="#623615" stroke-width="2.2" opacity=".83"/>
+      <use xlink:href="#seven" y="1.1"/>
+      <path d="M-49-85H51M-51-51l1-24m38 126Q-10 1 12-35" fill="none" stroke="#fff" stroke-width="1.9" stroke-linecap="round" opacity=".18"/>
+    </g>
+    <g id="eight">
+      <use xlink:href="#tile"/>
+      <path d="M-52-52C-52-105 52-106 52-56Q52-33 23-20 57-4 57 21C57 79-58 79-58 24Q-58 1-25-13-52-26-52-52ZM8-29C32-41 31-81 0-81-28-81-34-51 8-29ZM-12-5C-39 11-36 51 0 51 32 51 42 18-12-5Z" fill-rule="evenodd" fill="#222722"/>
+    </g>
+    <g id="three">
+      <use xlink:href="#tile"/>
+      <path d="M-49-77C-12-110 51-95 51-60Q51-39 17-22 54-14 54 15C54 59 1 74-49 52L-50 23H-40C-33 43-23 50-6 50 30 50 34-10-9-10H-23V-23C23-30 29-79-2-79Q-25-79-37-54H-48Z" fill="url(#red)"/>
+    </g>
+    <g id="five">
+      <use xlink:href="#tile"/>
+      <path d="M-37-90H52L43-63H-24L-28-37C70-54 91 47 4 61Q-21 66-48 53L-49 26H-38C-26 60 21 59 21 18Q21-27-43-17Z" fill="url(#blue)"/>
+    </g>
+  </defs>
+  <rect width="1000" height="750" fill="url(#pool)"/>
+  <rect width="1000" height="750" fill="url(#light)"/>
+  <rect width="1000" height="750" filter="url(#cloud)" opacity=".26"/>
+  <rect width="1000" height="750" fill="url(#cloth)"/>
+  <rect width="1000" height="750" filter="url(#fleece)" opacity=".15"/>
+  <g filter="url(#fall)">
+    <g transform="translate(-68 366) rotate(29)">
+      <use xlink:href="#shadows"/>
+      <use xlink:href="#eight"/>
+    </g>
+    <g transform="translate(1046 258) rotate(-39)">
+      <use xlink:href="#shadows"/>
+      <use xlink:href="#three"/>
+    </g>
+    <g transform="translate(63 799) rotate(38)">
+      <use xlink:href="#shadows"/>
+      <use xlink:href="#five"/>
+    </g>
+    <g transform="translate(963 767) rotate(-25)">
+      <use xlink:href="#shadows"/>
+      <use xlink:href="#eight"/>
+    </g>
+  </g>
+  <rect width="1000" height="750" fill="url(#edge)"/>
+  <use xlink:href="#shadows" transform="translate(270 475) rotate(-17)"/>
+  <use xlink:href="#shadows" transform="translate(500 430) rotate(-3)"/>
+  <use xlink:href="#shadows" transform="translate(727 455) rotate(14)"/>
+  <g transform="translate(270 475) rotate(-17)">
+    <use xlink:href="#tile"/>
+    <use xlink:href="#pips" fill="url(#red)"/>
+  </g>
+  <g transform="translate(500 430) rotate(-3)">
+    <use xlink:href="#tile"/>
+    <use xlink:href="#pips" fill="url(#blue)"/>
+  </g>
+  <g transform="translate(727 455) rotate(14)">
+    <use xlink:href="#tile"/>
+    <use xlink:href="#pips" fill="url(#yellow)"/>
+  </g>
+</svg>

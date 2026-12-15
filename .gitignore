@@ -1,0 +1,8 @@
+.DS_Store
+node_modules/
+outputs/
+*.log
+
+.openai/
+.env
+.env.*

@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>凑一桌 · 桌游馆 | Table Club</title>
+  <meta name="description" content="按人数和玩法挑选桌游，在线和朋友开一局。Pick a board game for your group and play online.">
+  <meta name="theme-color" content="#faf7ee">
+  <link rel="icon" type="image/svg+xml" href="./assets/mark.svg">
+  <link rel="preload" href="./assets/fonts/serif.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="./style.css">
+  <script src="./games.js" defer></script>
+  <script src="./die/die.js" defer></script>
+  <script src="./club.js" defer></script>
+</head>
+<body>
+  <header class="mast">
+    <div class="wrap topbar">
+      <a class="brand" href="./index.html" id="brand">
+        <img src="./assets/mark.svg" alt="" width="51" height="51">
+        <span><b data-text="brand">凑一桌</b><small data-text="imprint">TABLE CLUB</small></span>
+      </a>
+      <nav id="tabs" aria-label="桌游馆">
+        <button data-tab="all" aria-pressed="true"><span data-text="all">全部游戏</span></button>
+        <button data-tab="liked" aria-pressed="false"><span data-text="liked">我的收藏</span></button>
+        <button data-tab="recent" aria-pressed="false"><span data-text="recent">最近打开</span></button>
+      </nav>
+      <div class="utilities">
+        <button class="icon-btn" id="audio" aria-label="开启音效" type="button"></button>
+        <button class="lang" id="language" type="button"><span data-icon="globe"></span><span data-text="switch" lang="en">EN</span></button>
+        <button class="primary" type="button" id="join"><span data-icon="door"></span><span data-text="join">加入房间</span></button>
+      </div>
+    </div>
+  </header>
+  <main class="wrap">
+    <div class="intro">
+      <div class="picker">
+        <h1 id="headline">今晚玩什么？</h1>
+        <div class="tools" id="tools">
+          <label class="filter" id="people-filter">
+            <span data-icon="people"></span><span id="people-label"></span><span data-icon="down"></span>
+            <select id="people" aria-label="按人数筛选"></select>
+          </label>
+          <label class="filter" id="genre-filter">
+            <span data-icon="cards"></span><span id="genre-label"></span><span data-icon="down"></span>
+            <select id="genre" aria-label="按玩法筛选"></select>
+          </label>
+          <button id="clear" class="plain" type="button" hidden><span data-icon="cross"></span><span data-text="reset">清除筛选</span></button>
+        </div>
+      </div>
+      <button id="roll" class="roll" type="button">
+        <span class="dashline" aria-hidden="true">
+          <svg viewBox="0 0 320 125" fill="none">
+            <path d="M10 80C58 101 125 113 160 86C190 61 159 43 146 61C128 87 186 109 229 72" stroke="#948264" stroke-width="1.65" stroke-linecap="round" stroke-dasharray="4 6"/>
+            <g fill="#bc772a"><path d="M15 52q1 10 8 11-7 2-8 11-2-9-9-11 7-1 9-11M169 21q0 7 6 9-6 1-6 9-1-8-7-9 6-2 7-9"/></g>
+            <path d="m283 17 6-10m6 19 14-8m-9 20 12-1" stroke="#d6512c" stroke-width="3.2" stroke-linecap="round"/>
+          </svg>
+        </span>
+        <span class="roll-copy" data-text="roll">掷骰子，帮我选</span>
+        <span id="die" aria-hidden="true"><img width="76" height="76" alt="" src="./assets/mark.svg"></span>
+      </button>
+    </div>
+    <span class="sr-only" id="count" aria-live="polite"></span>
+    <div id="collection" class="shelf"></div>
+    <section id="empty" hidden>
+      <span data-icon="stack"></span>
+      <h2></h2>
+      <p></p>
+      <button type="button" class="primary"></button>
+    </section>
+  </main>
+  <footer class="wrap">
+    <span class="foot-brand"><img src="./assets/mark.svg" alt="" width="24" height="24">Cogniflux <i></i> Table Club</span>
+    <span data-text="credits">非官方桌游合集 · 仅供同好交流</span>
+  </footer>
+  <dialog id="room" aria-labelledby="room-title">
+    <button class="close icon-btn" type="button" data-close><span data-icon="cross"></span></button>
+    <form id="room-form" novalidate>
+      <h2 data-text="join" id="room-title">加入房间</h2>
+      <p data-text="roomHint"></p>
+      <label for="room-game" data-text="game"></label>
+      <div class="entry"><select id="room-game" required></select><span data-icon="down"></span></div>
+      <label for="room-code" data-text="code"></label>
+      <input type="text" id="room-code" required autocapitalize="characters" autocomplete="off" spellcheck="false" aria-describedby="code-help form-error">
+      <p class="small" id="code-help"></p>
+      <p class="error" id="form-error" role="alert"></p>
+      <button type="submit" class="primary wide"><span data-icon="door"></span><span data-text="enter"></span></button>
+    </form>
+  </dialog>
+  <dialog id="choice" aria-labelledby="choice-title">
+    <button class="close icon-btn" type="button" data-close><span data-icon="cross"></span></button>
+    <h2 id="choice-title" data-text="tonight"></h2>
+    <div id="picked"></div>
+    <div class="decide">
+      <button type="button" id="again"><span data-icon="die"></span><span data-text="again"></span></button>
+      <a class="primary" id="play" data-text="play"></a>
+    </div>
+  </dialog>
+  <div class="sr-only" id="announce" role="status"></div>
+  <noscript>请开启 JavaScript 选择游戏。Please enable JavaScript to browse the collection.</noscript>
+</body>
+</html>
