@@ -46,7 +46,10 @@
   }
   const requested=new URLSearchParams(location.search).get('lang');
   const state={tab:'all',people:0,genre:'',liked:savedIds('liked'),recent:savedIds('recent'),audio:read('audio',true)===true};
-  let en=(['zh','en'].includes(requested)?requested:read('language','zh'))==='en';
+  const fallback=/^en\b/i.test(navigator.language)?'en':'zh';
+  const explicitLanguage=['zh','en'].includes(requested);
+  let en=(explicitLanguage?requested:read('language',fallback))==='en';
+  if(explicitLanguage)save('language',requested);
   const tr=pair=>pair[en?1:0];
   const t=key=>tr(words[key]);
   const players=n=>en?n+' players':n+' 人';
@@ -138,7 +141,7 @@
     save('recent',state.recent);
   }
   function attachLaunch(anchor,g) {
-    anchor.href=link(g);
+    anchor.href=link(g,undefined,en?'en':'zh');
     anchor.onclick=()=>{record(g);clickSound('tap')};
     anchor.onauxclick=e=>{if(e.button===1) record(g)};
   }
@@ -288,7 +291,7 @@
     e.preventDefault();
     const g=byId(select.value);
     if(!g) return error(t('needGame'),select);
-    const target=link(g,code.value);
+    const target=link(g,code.value,en?'en':'zh');
     if(!target) return error(en?'Check the room code and try again.':'房间码格式不对，请核对后再试。',code);
     record(g);
     room.close();

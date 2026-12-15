@@ -17,7 +17,7 @@
 
 ## English
 
-Table Club is a bilingual directory for online board games. Filter by group size or category, click a box to play, or roll the three-dimensional die to pick from the current selection. Every visible game gets an equal chance. Each listing in the English directory shows which languages the game supports. To join friends, choose **Join a room**, select the game and enter the code.
+Table Club is a bilingual directory for online board games. Filter by group size or category, click a box to play, or roll the three-dimensional die to pick from the current selection. Every visible game gets an equal chance. All six games open in the selected language, including when you use the die or join a room. Players in the same room can choose different languages. To join friends, choose **Join a room**, select the game and enter the code.
 
 Open `dist/index.html` or serve the contents of `dist/` with any static host. No installation or build is required. The directory stores preferences, favorites and recently opened game IDs in your browser. The games run on separate services.
 
@@ -25,7 +25,7 @@ Open `dist/index.html` or serve the contents of `dist/` with any static host. No
 
 在这个目录运行 `python3 -m http.server 8080 --bind 127.0.0.1 --directory dist`，然后打开 [中文首页](http://127.0.0.1:8080/) 或 [英文首页](http://127.0.0.1:8080/?lang=en)。用 `node --test test/catalog.test.cjs` 验证筛选、邀请地址及推荐逻辑。
 
-首页默认中文，支持 `?lang=zh` 与 `?lang=en`，右上角随时切换。浏览器本地保存语言、音效、收藏和最近打开的游戏 ID，最多保留 24 个最近项目。房间码仅用于构造对应游戏的邀请地址。是否能加入、房间是否存在及局内语言由各游戏负责。
+首次打开时，英文浏览器进入英文版，其他浏览器默认中文。支持 `?lang=zh` 与 `?lang=en`，右上角随时切换。浏览器本地保存语言、音效、收藏和最近打开的游戏 ID，最多保留 24 个最近项目。房间码仅用于构造对应游戏的邀请地址。目前六款游戏均支持中英文。直接点击、随机选取及加入房间时，首页都会通过 `lang` 参数传递当前语言。玩家在同一房间可各自切换语言。
 
 ## 新增游戏
 

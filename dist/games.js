@@ -7,25 +7,25 @@
       id:'ninja', slug:'ninja', image:'ninja.webp', style:'ninja', color:'#153639',
       title:['忍者之夜','Night of the Ninja'], type:['身份推理','Deduction'],
       hook:['天亮之前，你能认出自己的同伴吗？','Can you spot your allies before dawn?'],
-      players:[2,4,5,6,7,8,9,10,11], languages:['zh'], invite:'alpha6',
+      players:[2,4,5,6,7,8,9,10,11], languages:['zh','en'], invite:'alpha6',
     },
     {
       id:'incan', slug:'incan-gold', image:'incan.webp', style:'incan', color:'#65371b',
       title:['印加宝藏','Incan Gold'], type:['探险寻宝','Push your luck'],
       hook:['带着宝石撤退，还是再翻一张牌？','Leave with your gems or risk one more card?'],
-      players:[3,4,5,6,7,8], languages:['zh'], invite:'digits4',
+      players:[3,4,5,6,7,8], languages:['zh','en'], invite:'digits4',
     },
     {
       id:'tide', slug:'tide-room', image:'tide.webp', style:'tide', color:'#173c51',
       title:['怒海求生','Lifeboat'], type:['谈判博弈','Negotiation'],
       hook:['一条救生艇，你最想让谁活着靠岸？','One lifeboat. Who do you want to see reach the shore?'],
-      players:[4,5,6,7,8], languages:['zh'], invite:'hash8',
+      players:[4,5,6,7,8], languages:['zh','en'], invite:'hash8',
     },
     {
       id:'rummy', slug:'rummy', image:'rummy.svg', style:'rummy', color:'#0d493b',
       title:['以色列麻将','Tile Rummy'], type:['数字拼组','Tile placement'],
       hook:['拆开桌上的牌，拼出最后一步。','Rearrange the table to play your very last tile.'],
-      players:[2,3,4,5,6], languages:['zh'], invite:'digits6',
+      players:[2,3,4,5,6], languages:['zh','en'], invite:'digits6',
     },
     {
       id:'wonders', slug:'wonders', image:'wonders.webp', style:'wonders', color:'#492d22',
@@ -37,7 +37,7 @@
       id:'splendor', slug:'splendor', image:'splendor.webp', style:'splendor', color:'#101e44',
       title:['璀璨宝石','Splendor'], type:['资源经营','Engine building'],
       hook:['再拿三颗宝石，还是抢先预订那张牌？','Take three gems or reserve that card before someone else does?'],
-      players:[2,3,4], languages:['zh'], invite:'alpha6',
+      players:[2,3,4], languages:['zh','en'], invite:'alpha6',
     }
   ];
   const formats = {
@@ -46,7 +46,7 @@
     alpha6:{length:6, pattern:/^[A-HJ-NP-Z2-9]{6}$/},
     hash8:{length:8, pattern:/^[A-HJ-NP-Z2-9]{8}$/, hash:true}
   };
-  function link(game, code) {
+  function link(game, code, lang) {
     const target = new URL('/'+game.slug+'/', 'https://cogniflux.me');
     if (code !== undefined) {
       const normalized=code.trim().toUpperCase();
@@ -55,6 +55,7 @@
       if (format.hash) target.hash=normalized;
       else target.searchParams.set('room',normalized);
     }
+    if (game.languages.includes(lang)) target.searchParams.set('lang',lang);
     return target.href;
   }
   function matches(game, people, genre) {

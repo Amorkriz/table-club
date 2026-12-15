@@ -52,3 +52,19 @@ test('invite URLs preserve leading zeros, validate formats and follow the correc
   assert.equal(link(game('rummy'),'12345'),null);
   assert.equal(link(game('tide'),'ABCD11IO'),null);
 });
+
+test('all six games accept the chosen language on launch and with an invite',()=>{
+  const codes={ninja:'ABC234',incan:'0023',tide:'ABC23456',rummy:'000123',wonders:'ABC234',splendor:'ABC234'};
+  for (const [id,code] of Object.entries(codes)) {
+    const g=game(id);
+    for(const lang of ['zh','en']){
+      const base=link(g);
+      assert.equal(link(g,undefined,lang),base+'?lang='+lang);
+      const invite=new URL(link(g,code,lang));
+      assert.equal(invite.searchParams.get('lang'),lang);
+      invite.searchParams.delete('lang');
+      assert.equal(invite.href,link(g,code));
+    }
+    assert.equal(link(g,code,'fr'),link(g,code));
+  }
+});
