@@ -1,3 +1,4 @@
+import {durations,defaultSeconds} from '../dist/room/turn-options.js'
 import {readFile} from 'node:fs/promises'
 import {createHash} from 'node:crypto'
 import {join} from 'node:path'
@@ -25,7 +26,11 @@ export function gameSettings(id,b={}) {
   switch(id){
     case 'tide':return {format:choice(b.format,Object.keys(variants))}
     case 'splendor':return {difficulty:choice(b.difficulty,['normal','easy','hard']),first:choice(b.first,['first','random'])}
-    case 'rummy':return {rounds:choice(b.rounds,Array.from({length:20},(_,i)=>i+1))}
+    case 'rummy':{
+      const {turnSeconds=defaultSeconds,hints=true}=b
+      check(durations.includes(turnSeconds)&&typeof hints==='boolean','options')
+      return {rounds:choice(b.rounds,Array.from({length:20},(_,i)=>i+1)),turnSeconds,hints}
+    }
     case 'wonders':return {side:choice(b.side,['day','night','random'])}
     default:return {}
   }

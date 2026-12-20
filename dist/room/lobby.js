@@ -1,3 +1,4 @@
+import {turnFields,connectTurns,turnSummary} from './turn-options.js'
 import {$,t,tr,library,escape as esc,find,title,box,btn,tool,icon,pawn,opts,show,submit,person,link,href} from './common.js'
 import {titleField,passwordField} from './entry.js'
 
@@ -65,6 +66,7 @@ function roomControls(r){
     <div class="line"><h2>${t('牌桌','Table')} <b class="count">${n} / ${r.seats}</b></h2>
       ${owner?btn('settings',t('桌面设置','Setup'),'tune','small'):''}</div>
     <p class="seat-count">${t(people.length+' 位玩家 · '+bots+' 位电脑 · 至少 '+r.rules.min+' 人开局',people.length+' human · '+bots+' AI · Min. '+r.rules.min+' to start')}</p>
+    ${r.game==='rummy'?`<p class="seat-count">${turnSummary(t,r.settings)}</p>`:''}
     <div class="seat-grid" style="--columns:${r.seats<=4?r.seats:r.seats===5?5:r.seats===6?3:4}">${Array.from({length:r.seats},(_,i)=>seat(r,i+1)).join('')}</div>
     <div class="seat-actions">
       ${owner&&n<r.seats?btn('bot',t('加电脑','Add bot'),'add','small'):''}
@@ -103,10 +105,12 @@ export function tableOptions(r){
   show('settings',t('桌面设置','Table setup'),`<p>${tr(g.title)} · ${t('可开局人数','Valid player counts')} ${limits(g)}</p>
     <form data-form="settings">
     ${selects[g.id]?row(selects[g.id]):''}
+    ${g.id==='rummy'?turnFields(t,{turnSeconds:60,...settings},true):''}
     ${g.id==='splendor'?row(['first',t('先手','First player'),[['first',t('按座位顺序','First occupied seat')],['random',t('随机','Random')]]]):''}
     <label class="field">${t('座位上限','Seat limit')}<select name="seats">${sizeOptions(settings.format,r.seats)}</select></label>
     <small class="muted">${t('观众不占座位。房间最多容纳 20 位真人。','Spectators don’t take seats. The room holds up to 20 people.')}</small>
     ${submit(t('保存','Save'),'check')}</form>`)
+  if(g.id==='rummy')connectTurns($('[data-form=settings]'),t)
   const format=$('[name=format]')
   if(format)format.onchange=()=>{$('[name=seats]').innerHTML=sizeOptions(format.value)}
 }

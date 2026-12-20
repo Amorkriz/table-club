@@ -3,8 +3,10 @@ import {check} from '../validation.mjs'
 export default async function adapter(load) {
   const {createGame,advance,tile}=await load('engine.js'), {chooseMove}=await load('bot.js')
   function schedule(s,now) {
-    s.deadline=s.game.over?0:now+60000
-    s.next=s.deadline?(s.seats[s.game.turn].bot?now+2350:s.deadline):null
+    // Old saved games retain their original minute. A bot still needs a scheduled move.
+    const seconds=s.settings.turnSeconds??60
+    s.deadline=s.game.over||!seconds?0:now+seconds*1000
+    s.next=s.game.over?null:s.seats[s.game.turn].bot?now+2350:(s.deadline||null)
     s.draft=null;s.draftSeq=0;s.dirty=false
   }
   // Drafts are private, temporary and never enter the public move history.
@@ -47,6 +49,7 @@ export default async function adapter(load) {
       const g=s.game,{pool,players,...fields}=g
       return {code:s.code,token:'club',me:i,host:s.host,version:s.version,capacity:s.seats.length,
         rounds:g.rounds,deadline:s.deadline,now,autoPlay:true,
+        turnSeconds:s.settings.turnSeconds??60,hints:s.settings.hints??true,
         ...(g.turn===i?{draft:s.draft,draftSeq:s.draftSeq}:{}),
         seats:s.seats.map(({name,bot})=>({name,bot})),
         game:{...fields,pool:[],poolCount:pool.length,players:players.map(({name,rack,opened,score,wins},j)=>({

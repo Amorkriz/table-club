@@ -301,3 +301,43 @@ integration('a late spectator never sees the previous match with a seat from the
   assert.equal(actor(after,b).mode,'seated')
   assert(after.revision>before.revision)
 })
+
+test('rummy defaults to 90 seconds with optional hints and rejects unsupported settings',()=>{
+  assert.deepEqual(gameSettings('rummy'),{rounds:1,turnSeconds:90,hints:true})
+  for(const settings of [{turnSeconds:30},{turnSeconds:'90'},{hints:1},{turnSeconds:null}])
+    assert.throws(()=>gameSettings('rummy',settings),/options/)
+})
+
+integration('rummy settings are host-only, locked at start and persisted across both seats',async()=>{
+  const [a,b]=await Promise.all(['A','B'].map(user))
+  const game='rummy',code=await create(a,{game,settings:{turnSeconds:150}})
+  await room(b,code,'join')
+  await room(b,code,'seat',{game,seat:2})
+  assert.equal((await get(b,code)).settings.turnSeconds,150)
+  const opts={game,settings:{rounds:2,turnSeconds:0,hints:false}}
+  await assert.rejects(room(b,code,'settings',opts),/host/)
+  await room(a,code,'settings',opts)
+  assert.deepEqual((await get(b,code)).settings,opts.settings)
+  await room(a,code,'start',{game})
+  const id=(await get(a,code)).match.id
+  await assert.rejects(room(a,code,'settings',{game,match:id,settings:{turnSeconds:60}}),/active/)
+  for(const who of [a,b]){
+    const view=await board(pool,engines,who,id)
+    assert.equal(view.hints,false)
+    assert.equal(view.turnSeconds,0)
+    assert.equal(view.deadline,0)
+  }
+  const state=(await getMatch(pool,id)).state
+  assert.equal(state.next,null)
+  const active=[a,b][state.game.turn], other=active===a?b:a
+  const table=[[state.game.players[state.game.turn].rack[0]]]
+  const now=Date.now()+600_000
+  await room(active,code,'turn',{match:id,command:'dirty',data:{version:state.version,seq:1,dirty:true,table}},now)
+  assert.deepEqual((await board(pool,engines,active,id)).draft,table)
+  assert.equal('draft' in await board(pool,engines,other,id),false)
+  await room(active,code,'leave',{match:id,confirm:true},now)
+  assert(await processTick(pool,engines,code,now+2400))
+  const resumed=await board(pool,engines,other,id)
+  assert.equal(resumed.game.turn,resumed.me)
+  assert.equal(resumed.deadline,0)
+})

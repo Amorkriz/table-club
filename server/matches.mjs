@@ -68,6 +68,7 @@ export async function change(db,engines,r,m,now,event){
     await db.query('UPDATE match_players SET took_over=true WHERE match_id=$1 AND seat=$2',[m.id,seat])
     action='takeover'
   }else if(op==='dirty'&&a.draft) {
+    check(!state.next||now<state.next||m.game_id!=='rummy','stale',409)
     a.draft(state,seat,data)
     await db.query('UPDATE matches SET state=$2 WHERE id=$1',[m.id,state])
     return

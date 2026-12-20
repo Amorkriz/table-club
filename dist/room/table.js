@@ -160,7 +160,11 @@ Object.assign(actions,{
 })
 for(const key of ['transfer','takeover','remove'])actions[key]=target=>{insist();return send(key,{target})}
 forms.settings=({seats,...settings})=>{
-  if(settings.rounds)settings.rounds=Number(settings.rounds)
+  if(settings.rounds){
+    settings.rounds=Number(settings.rounds)
+    settings.turnSeconds=Number(settings.turnSeconds)
+    settings.hints=settings.hints==='on'
+  }
   return send('settings',{seats:Number(seats),settings})
 }
 forms.edit=({title,password,unlock})=>send('edit',{title,password:unlock?'':password||(room.locked?undefined:'')})
