@@ -4,7 +4,7 @@ import {Worker} from 'node:worker_threads'
 import {setTimeout as delay} from 'node:timers/promises'
 import {seatLevel} from '../../dist/room/splendor-options.js'
 import {check} from '../validation.mjs'
-import {turn,publicSummary,results} from './shared.mjs'
+import {turn,publicSummary,results,takeover} from './shared.mjs'
 
 // Use the same worker and adaptive search budget as the original online table.
 // Only a failed turn falls back to Hard. The player's level stays unchanged.
@@ -68,7 +68,7 @@ export default async function adapter(load,root) {
         const {card,action:{id,...action},...rest}=e
         return {...rest,action,text:'预留 '+card.level+' 级发展卡'}
       })
-      const players=all.map(({name,ai},j)=>ai?{name,ai,difficulty:difficultyFor(s.game,j)}:{name,ai})
+      const players=all.map(({name,ai},j)=>ai?{name,ai,difficulty:difficultyFor(s.game,j),...takeover(s.seats[j])}:{name,ai})
       return {code:s.code,version:s.version,host:s.host,me:i,capacity:s.seats.length,players,game:g}
     },
     watch(s){

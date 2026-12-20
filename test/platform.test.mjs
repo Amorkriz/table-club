@@ -13,6 +13,7 @@ import {getMatch,board,distinctNames} from '../server/matches.mjs'
 import {diff,patch,replay,restore,recordable,canonical} from '../server/history.mjs'
 import {sharedReplay} from '../server/shared-replay.mjs'
 import {app} from '../server/http.mjs'
+import {assignBotNames,displayBoard,displayRoster,merchantIds,merchantName} from '../dist/room/bot-names.js'
 
 test('one table cap, legal player counts, late entry policy and variants',()=>{
   const rules=seatRules(library.ninja,3,11)
@@ -44,6 +45,53 @@ test('equal names can still be identified in every engine',()=>{
   const names=distinctNames(seats).map(x=>x.name)
   assert.equal(new Set(names).size,11)
   assert(names.every(n=>[...n].length<=12))
+})
+
+test('every game has its own bilingual bot roster, including full tables and human name collisions',()=>{
+  const openings={
+    splendor:[['伊莎贝拉','马尔科','萨菲雅'],['Isabella','Marco','Safiya']],
+    ninja:[['月影','千鸟','雾隐'],['Moonshadow','Plover','Mist']],
+    incan:[['松露','羽毛','山雀'],['Truffle','Feather','Finch']],
+    tide:[['海岬','远帆','灯塔'],['Cape','Sail','Beacon']],
+    rummy:[['小岚','阿洛','青禾'],['Lan','Alo','Qing']],
+    wonders:[['阿基米德','希帕提娅','欧几里得'],['Archimedes','Hypatia','Euclid']]
+  }
+  for(const [game,info] of Object.entries(library)){
+    const [zh,en]=openings[game]
+    const size=info.players.at(-1)
+    const group=Array.from({length:size},(_,i)=>({name:'',bot:true,seat:i+1}))
+    group[0]={name:'Player',bot:false,seat:1}
+    assignBotNames(game,group)
+    assert.deepEqual(group.slice(1,4).map(p=>p.name),zh)
+    const translated=structuredClone(group)
+    displayRoster(game,translated,'en')
+    assert.deepEqual(translated.slice(1,4).map(p=>p.name),en)
+    for(const humanName of [zh[0],en[0].toUpperCase(),'AI 2']){
+      const occupied=structuredClone(group)
+      occupied[0].name=humanName
+      assignBotNames(game,occupied)
+      for(const lang of ['zh','en']){
+        const displayed=structuredClone(occupied)
+        displayRoster(game,displayed,lang)
+        assert.equal(displayed[0].name,humanName)
+        assert.equal(new Set(displayed.map(p=>p.name.toLowerCase())).size,size)
+        assert(displayed.slice(1).every(p=>p.name&&!/^AI \d+$/.test(p.name)&&[...p.name].length<=12))
+      }
+    }
+  }
+})
+
+test('legacy merchant numbers and reserved names are localized only for machine seats',()=>{
+  const players=[{name:'AI 1',ai:true},{name:'AI 2',ai:false},{name:'AI 3',ai:true},{name:'AI 4',ai:true}]
+  const ids=merchantIds(players)
+  assert.deepEqual(ids.map(i=>merchantName(i,'en')),['Isabella',undefined,'Marco','Safiya'])
+  const f=displayBoard('splendor',structuredClone({players,game:{players}}),'zh')
+  assert.deepEqual(f.game.players.map(p=>p.name),['伊莎贝拉','AI 2','马尔科','萨菲雅'])
+  assert.deepEqual(f.players.map(p=>p.name),f.game.players.map(p=>p.name))
+  const taken=[{name:'马尔科',ai:true,took_over:true},{name:'萨菲雅',ai:true}]
+  const b=displayBoard('splendor',{players:taken,game:{players:structuredClone(taken)}},'en')
+  assert.deepEqual(b.game.players.map(p=>p.name),['马尔科','Safiya'])
+  assert.deepEqual(displayBoard('splendor',{unchanged:true},'en'),{unchanged:true})
 })
 
 const run=process.env.CLUB_TEST_DATABASE==='1'
@@ -173,10 +221,17 @@ for(const game of ['incan','tide','wonders','ninja','splendor','rummy'])integrat
   await room(v,code,'join')
   const cap=library[game].players[0]
   await room(a,code,'bots',{count:cap-1,game})
+  const seats=(await get(a,code)).members.filter(p=>p.seat).sort((a,b)=>a.seat-b.seat)
+  const names=seats.map(p=>p.name)
+  assert(names.slice(1).every(name=>!/^AI \d+$/.test(name)))
   let now=Date.now()
   await room(a,code,'start',{game},now)
   const match=(await get(a,code)).match.id
   await room(v,code,'queue',{match})
+  assert.deepEqual((await get(v,code)).match.watch.rows.map(p=>p.name),names)
+  const opening=await board(pool,engines,a,match)
+  const players=game==='rummy'?opening.seats:opening.players
+  assert.deepEqual(players.map(p=>p.name).sort(),names.slice().sort())
   await assert.rejects(replay(pool,engines,a,match,0),/missing/)
   await assert.rejects(room(v,code,'seat',{game}),/active/)
   const captures=[]
@@ -201,6 +256,10 @@ for(const game of ['incan','tide','wonders','ninja','splendor','rummy'])integrat
   assert(end.match.results.some(x=>x.won))
   const last=await replay(pool,engines,a,match,end.match.seq,true)
   assert.equal(last.timeline.length,captures.length)
+  assert.deepEqual(last.watch.rows.map(p=>p.name),names)
+  assert.deepEqual(end.match.results.filter(p=>p.bot).map(p=>p.name).sort(),names.slice(1).sort())
+  assert.deepEqual((await past(pool,a,{}))[0].roster.map(p=>p.name),names)
+  for(const e of last.timeline)if(e.actor!=null)assert.equal(e.name,names[e.actor])
   await assert.rejects(replay(pool,engines,v,match,0),/missing/)
   const shared=await sharedReplay(pool,match)
   if(game!=='splendor')assert.deepEqual(shared,{shared:false})
@@ -400,7 +459,7 @@ integration('Splendor fills bots atomically, runs the original Master worker and
   const start=await board(pool,engines,a,id)
   assert.equal(start.game.firstPlayer,1)
   assert.deepEqual(start.players.map(p=>p.difficulty),[undefined,'master','hard','easy'])
-  assert.deepEqual(start.players.map(p=>p.name),['Ruby','AI 2','AI 3','AI 4'])
+  assert.deepEqual(start.players.map(p=>p.name),['Ruby','伊莎贝拉','马尔科','萨菲雅'])
   assert.deepEqual(start.game.players.map(p=>p.difficulty),start.players.map(p=>p.difficulty))
   const engine=engines.splendor,load=file=>import(pathToFileURL(join(engine.root,file)))
   const {DIFFICULTIES}=await load('rules.js')
@@ -515,6 +574,7 @@ integration('only completed Splendor links expose all cards without names, room 
   assert.deepEqual(data.frames[1].players[0].reserved,[top])
   assert.equal(data.frames[2].move.type,'takeover')
   assert.equal(data.frames[2].players[1].ai,true)
+  assert.deepEqual(data.merchants,[null,null,1,2])
   assert(data.frames.at(-1).winners.length)
   const raw=JSON.stringify(data)
   for(const secret of [a.id,b.id,match,code,a.name,b.name,'SecretMessage','DoNotDisclose','hidden',credential.key])
@@ -527,4 +587,67 @@ integration('only completed Splendor links expose all cards without names, room 
   assert.equal(personal.frame.game.players[0].name,a.name)
   assert(personal.frame.game.decks.flat().every(x=>x===null))
   await assert.rejects(replay(pool,engines,b,match,2),/invalid/)
+})
+
+integration('merchant names persist across remove, refill, rename, rematch and switching games',async()=>{
+  const host=await user('Owner'),game='splendor',code=await create(host,{game})
+  const seats=async()=>(await get(host,code)).members.filter(p=>p.seat).sort((a,b)=>a.seat-b.seat)
+  const names=async()=>(await seats()).map(p=>p.name)
+  await room(host,code,'bots',{game,count:3})
+  const first=await seats()
+  assert.deepEqual(await names(),['Owner','伊莎贝拉','马尔科','萨菲雅'])
+  await room(host,code,'remove',{target:first[1].id})
+  assert.deepEqual(await names(),['Owner','马尔科','萨菲雅'])
+  await room(host,code,'bots',{game,count:1})
+  assert.deepEqual(await names(),first.map(p=>p.name))
+  await editProfile(pool,host,{name:'marco',avatar:0,public_scores:false})
+  const resolved=['marco','伊莎贝拉','洛伦佐','萨菲雅']
+  assert.deepEqual(await names(),resolved)
+  await room(host,code,'start',{game,fill:true})
+  const match=(await get(host,code)).match.id
+  const opening=await board(pool,engines,host,match)
+  assert.deepEqual(opening.game.players.map(p=>p.name),resolved)
+  const en=displayBoard(game,structuredClone(opening),'en')
+  assert.deepEqual(en.game.players.map(p=>p.name),['marco','Isabella','Lorenzo','Safiya'])
+  await room(host,code,'stop',{match,confirm:true})
+  assert.deepEqual(await names(),resolved)
+  await room(host,code,'game',{game:'incan'})
+  assert.deepEqual(await names(),[])
+  await room(host,code,'seat',{game:'incan'})
+  await room(host,code,'bots',{game:'incan',count:2})
+  assert.deepEqual(await names(),['marco','松露','羽毛'])
+  assert.deepEqual((await past(pool,host,{}))[0].roster.map(p=>p.name),resolved)
+})
+
+integration('a human with a character nickname stays human in records after an AI takeover',async()=>{
+  for(const [game,nickname] of Object.entries({ninja:'月影',tide:'远帆',incan:'松露',rummy:'小岚',wonders:'荷马',splendor:'马尔科'})){
+    const a=await user('Host'),b=await user(nickname)
+    const code=await create(a,{game})
+    await room(b,code,'join')
+    await room(b,code,'seat',{game})
+    const count=library[game].players[0]-2
+    if(count>0)await room(a,code,'bots',{game,count})
+    await room(a,code,'start',{game})
+    const match=(await get(a,code)).match.id
+    await room(b,code,'watch',{match,confirm:true})
+    const state=(await getMatch(pool,match)).state
+    assert.equal(state.seats[1].bot,true)
+    const publicRows=(await get(a,code)).match.watch.rows
+    displayRoster(game,publicRows,'en')
+    assert.equal(publicRows[1].name,nickname)
+    assert.equal(publicRows[1].took_over,true)
+    const frame=displayBoard(game,await board(pool,engines,a,match),'en')
+    const player=game==='rummy'?frame.seats[1]:game==='tide'?frame.players.find(p=>p.id==='p1'):frame.players[1]
+    assert.equal(player.name,nickname)
+    if(['tide','rummy','incan'].includes(game)){
+      assert.equal(player.auto,true)
+      assert.equal(player.bot,false)
+    }
+    if(game==='ninja')assert.equal(player.online,false)
+    await room(a,code,'stop',{match,confirm:true})
+    const record=(await past(pool,a,{}))[0].roster
+    displayRoster(game,record,'en')
+    assert.equal(record[1].bot,false)
+    assert.equal(record[1].name,nickname)
+  }
 })

@@ -1,5 +1,5 @@
 import {randomInt} from 'node:crypto'
-import {seatID,publicSummary,results} from './shared.mjs'
+import {seatID,publicSummary,results,nameFlags} from './shared.mjs'
 import {check} from '../validation.mjs'
 export default async function adapter(load) {
   const {newGame,choose,advance,gameView,TREASURES,HAZARDS,ARTIFACTS}=await load('game.mjs')
@@ -46,7 +46,8 @@ export default async function adapter(load) {
       game.rounds=s.rounds.map(({round,hazard,turns,secured})=>({round,hazard,turns,...secured[i]}))
       return {code:s.code,version:s.version,hostId:seatID(s.host),phase:'table',me,
         deck:{mode:'classic',total:35,treasures:TREASURES,hazards:HAZARDS,artifacts:ARTIFACTS},
-        game,ballot:{id:s.ballot,revealed:game.stage!=='choosing',mine:game.seats[me].choice},players:players(s)}
+        game,ballot:{id:s.ballot,revealed:game.stage!=='choosing',mine:game.seats[me].choice},
+        players:players(s).map((p,j)=>({...p,...nameFlags(s.seats[j])}))}
     },
     watch(s){
       const g=gameView(s.game,null)

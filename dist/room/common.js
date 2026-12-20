@@ -16,6 +16,7 @@ export const box=g=>window.clubBox(g,en,'/games/assets/')
 export const cover=id=>find(id)?`<img class="thumb" src="/games/assets/${find(id).image}" alt="">`:'<img class="thumb blank" src="/games/assets/mark.svg" alt="">'
 export const brand=t('凑一桌','Table Club')
 export const person={}
+export const rosterName=p=>escape(p.name)+(p.bot&&!p.took_over?'<span class="bot-mark">AI</span>':'')
 export const home='/games/?lang='+lang
 export const href=key=>'/room/'+key+'?lang='+lang
 export const date=x=>new Date(x).toLocaleDateString(t('zh-CN','en-GB'),{month:'short',day:'numeric',year:'numeric'})

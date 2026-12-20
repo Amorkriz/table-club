@@ -1,5 +1,6 @@
-import {$,view,route,query,person,t,tr,api,actions,bar,icon,pawn,date,tool,link,btn,library,title,cover,find,show,close,toast,href,opts,escape as esc,confirmBox} from './common.js'
+import {lang,$,view,route,query,person,t,tr,api,actions,bar,icon,pawn,date,tool,link,btn,library,title,cover,find,show,close,toast,href,opts,escape as esc,confirmBox,rosterName} from './common.js'
 import './account.js'
+import {displayRoster} from './bot-names.js'
 
 const tabs={
   me:t('我的桌游','Overview'),past:t('对局记录','History'),honors:t('荣誉墙','Honors'),
@@ -86,6 +87,7 @@ async function past(){
   const friend=list.find(p=>p.id===query.get('friend'))?.id||''
   const url=href('past')+'&game='+game+'&friend='+friend+'&page='
   history=await api('past?game='+game+'&friend='+friend+'&page='+page)
+  for(const match of history)displayRoster(match.game_id,match.roster,lang)
   return `<section class="card-surface journal-list"><h2>${tabs.past}</h2>
     <div class="selectors">
     ${filter('game',t('游戏','Game'),[['',t('全部游戏','All games')],...games()],game)}
@@ -122,7 +124,7 @@ Object.assign(actions,{
   match:id=>{
     const m=history.find(x=>x.id===id)
     show('match',title(m.game_id),`<p>${date(m.started_at)} · ${duration(m)} · ${m.room_code}</p>
-    <div class="ranks">${m.roster.map(p=>`<div class="rank-row">${pawn(p.avatar)}<span>${esc(p.name)}</span>${p.won?icon('cup'):''}<strong>${p.score??'—'}</strong></div>`).join('')}</div>
+    <div class="ranks">${m.roster.map(p=>`<div class="rank-row">${pawn(p.avatar)}<span>${rosterName(p)}</span>${p.won?icon('cup'):''}<strong>${p.score??'—'}</strong></div>`).join('')}</div>
     ${m.game_id==='splendor'&&m.status==='finished'
       ?link(replayLink(m.id),t('上帝视角回放','Full table replay'),'play','green fill')+
        link(replayLink(m.id)+'&view=me',t('回放我的视角','Replay my view'),'person','bare fill')

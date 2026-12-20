@@ -1,4 +1,4 @@
-import {t,tr,escape as esc,icon,pawn,en} from './common.js'
+import {t,tr,escape as esc,icon,pawn,en,rosterName} from './common.js'
 import {levelName} from './splendor-options.js'
 
 const labels={
@@ -45,7 +45,7 @@ export function spectate(game,watch){
     <div class="watch-rows">${order.map(i=>{
       const p=w.rows[i]
       const difficulty=game==='splendor'&&p.bot&&p.difficulty
-      return `<div class="watch-row ${w.active.includes(i)?'acting':''}">${pawn(p.avatar)}<span><b>${esc(p.name)}${difficulty?' · '+levelName(t,difficulty):''}</b>
+      return `<div class="watch-row ${w.active.includes(i)?'acting':''}">${pawn(p.avatar)}<span><b>${rosterName(p)}${p.took_over?t(' · 托管',' · Bot takeover'):''}${difficulty?' · '+levelName(t,difficulty):''}</b>
         ${w.active.includes(i)?`<i>${difficulty==='master'?t('推演中','Thinking'):t('行动中','Playing')}</i>`:''}<small>${hand(game,p)}</small></span>
         <strong>${p.score??''}</strong></div>`
     }).join('')}</div>`

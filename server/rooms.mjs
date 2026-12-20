@@ -2,6 +2,7 @@ import {one,rows,transaction} from './db.mjs'
 import {validGame,gameSettings,maxSeats,library,seatRules} from './engines.mjs'
 import {check,plain,randomCode,unlock,roomSecret,validCode,uuid} from './validation.mjs'
 import {start,abort,getMatch,player,change} from './matches.mjs'
+import {assignBotNames} from '../dist/room/bot-names.js'
 
 export const getMembers=(db,code)=>rows(db,`SELECT p.id,p.seat,p.mode,p.user_id,p.user_id IS NULL AS bot,
   COALESCE(u.name,p.bot_name) name,COALESCE(u.avatar,mod(p.seat+5,12)) avatar,
@@ -58,13 +59,27 @@ function emptySeat(r,members){
   for(let i=1;i<=r.seats;i++)if(!members.some(p=>p.seat===i))return i
   return null
 }
-async function addBots(db,r,members,count){
+async function prepareBots(db,r,members,count){
+  const pending=[]
   for(let j=0;j<count;j++){
     const seat=emptySeat(r,members)
     check(seat,'occupied',409)
-    const p=await one(db,`INSERT INTO room_members(room_code,mode,seat,bot_name) VALUES($1,'seated',$2,$3) RETURNING *`,
-      [r.code,seat,'AI '+seat])
-    members.push({...p,name:p.bot_name,avatar:(seat+5)%12,bot:true,online:true})
+    const p={seat,bot:true,online:true,avatar:(seat+5)%12}
+    pending.push(p)
+    members.push(p)
+  }
+  // Name a whole batch before inserting it so one-click fill and adding
+  // individual computers use the same roster. Persist late nickname clashes.
+  const seated=members.filter(p=>p.seat)
+  const previous=new Map(seated.filter(p=>p.bot&&p.id).map(p=>[p,p.name]))
+  assignBotNames(r.game_id,seated)
+  for(const [p,old] of previous){
+    if(old!==p.name)await db.query('UPDATE room_members SET bot_name=$1 WHERE id=$2',[p.name,p.id])
+  }
+  for(const p of pending){
+    const row=await one(db,`INSERT INTO room_members(room_code,mode,seat,bot_name) VALUES($1,'seated',$2,$3) RETURNING *`,
+      [r.code,p.seat,p.name])
+    Object.assign(p,row)
   }
 }
 async function setMode(db,p,mode,seat=null){
@@ -194,7 +209,7 @@ export async function mutateRoom(pool,engines,user,code,b,now=Date.now()){
       case 'bots':{
         requireHost();idle();fresh();check(r.game_id,'game')
         check(Number.isInteger(b.count)&&b.count>=1&&b.count<=r.seats)
-        await addBots(db,r,members,b.count)
+        await prepareBots(db,r,members,b.count)
         break
       }
       case 'remove':
@@ -214,10 +229,8 @@ export async function mutateRoom(pool,engines,user,code,b,now=Date.now()){
         break
       case 'start':
         requireHost();fresh();idle()
-        if(b.fill===true){
-          check(r.game_id==='splendor','options')
-          await addBots(db,r,members,r.seats-members.filter(p=>p.seat).length)
-        }
+        if(b.fill===true)check(r.game_id==='splendor','options')
+        await prepareBots(db,r,members,b.fill===true?r.seats-members.filter(p=>p.seat).length:0)
         await start(db,engines,r,members,now);break
       case 'return':
         requireHost();current()
@@ -279,13 +292,14 @@ async function roomView(db,engines,user,r){
   me.online=true;me.away=false
   const m=await getMatch(db,r.match_id)
   const game=r.game_id
+  if(game&&!m)assignBotNames(game,members.filter(p=>p.seat))
   const count=members.filter(p=>p.seat).length
   const rules=game?seatRules(library[game],count,r.seats,m?.status):null
   const messages=(await rows(db,`SELECT id,name,avatar,body,user_id=$2 mine FROM room_messages
     WHERE room_code=$1 ORDER BY id DESC LIMIT 60`,[code,user.id])).reverse()
   const match=m?{id:m.id,status:m.status,seq:m.seq,started:m.started_at,participant:!!me.seat,
     watch:engines[m.game_id].watch(m.state)}:null
-  if(m?.status==='finished')match.results=await rows(db,`SELECT name,score,won,place,avatar,took_over FROM match_players
+  if(m?.status==='finished')match.results=await rows(db,`SELECT name,score,won,place,avatar,took_over,user_id IS NULL AS bot FROM match_players
     WHERE match_id=$1 ORDER BY place,seat`,[m.id])
   return {code,revision:r.revision,title:r.title,locked:!!r.secret,host:r.host_id,game,capacity:r.capacity,
     seats:r.seats,rules,settings:r.settings,me:me.id,members,messages,match,available:Object.keys(engines)}

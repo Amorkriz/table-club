@@ -10,6 +10,17 @@
 :root[data-club-board=tide] .roomid{display:none!important}
 :root[data-club-board=incan] .roomhead{justify-content:space-between}
 :root[data-club-board=tide] #bar .identity{margin-right:auto}
+/* Keep names distinct from the Lifeboat role even on the compact ship. */
+:root[data-club-board=tide] #crew .passenger .guest{display:block}
+@media(max-width:650px),(max-height:540px){
+  :root[data-club-board=tide] #crew .passenger .guest{font-size:11px;line-height:1.25;letter-spacing:0}
+}
+@media(max-width:465px),(max-width:1040px) and (max-height:540px){
+  :root[data-club-board=tide]:lang(en) #crew:has(>.passenger:nth-child(6)) .passenger .guest{display:block;grid-column:1/-1;grid-row:3}
+}
+/* Make room for Moonshadow at a full eleven-player table. */
+:root[data-club-board=ninja]:lang(en) .crowded .seat{container-type:inline-size}
+:root[data-club-board=ninja]:lang(en) .crowded .seat strong{font-size:clamp(11px,15cqi,14px);letter-spacing:-.02em}
 :root[data-replay] button{cursor:default!important}
 :root[data-replay] *{scroll-behavior:auto!important;animation-duration:0s!important;transition-duration:0s!important}
 :root[data-replay] :is([data-cmd=exit],[data-cmd=leave],[data-act=exit],#leave,[data-do=reset],[data-cmd=again],[data-do=again]){visibility:hidden!important}

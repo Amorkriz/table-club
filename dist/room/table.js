@@ -1,8 +1,9 @@
-import {$,view,panel,t,tr,find,title,library,escape as esc,icon,btn,tool,link,submit,pawn,bar,api,person,forms,actions,toast,show,close,confirmBox,read,save,home,href,errorText} from './common.js'
+import {lang,$,view,panel,t,tr,find,title,library,escape as esc,icon,btn,tool,link,submit,pawn,bar,api,person,forms,actions,toast,show,close,confirmBox,read,save,home,href,errorText} from './common.js'
 import {own,host,humans,holder,roomTitle,status,chatMessages,chatArea,peopleList,queueBtn,games,waiting,roomHeading,tableOptions,editRoom,results} from './lobby.js'
 import {chime,toggle,audible} from './sound.js'
 import {mount,unmount} from './frame.js'
 import {spectate} from './watch.js'
+import {displayBoard,displayRoster} from './bot-names.js'
 
 let room,refreshTimer,mode='',lastGame='',lastRead,dialogMatch,failures=0,ticks=0,requestNo=0,offline=false,suspended=false
 const unfinished=()=>room.match?.status==='playing'
@@ -190,13 +191,13 @@ function play(m,g){
     board:async(version=0)=>{
       if(room.match?.id!==m.id)throw Error('stale')
       if(version&&version>=room.match.seq+1)return {version,unchanged:true}
-      return api('board?id='+m.id+'&since='+version)
+      return displayBoard(g,await api('board?id='+m.id+'&since='+version),lang)
     },
     messages:()=>room.messages.map(({id,name,body})=>({id,name,text:body})),
     chat:body=>send('chat',{body},true),
     turn:async(command,data)=>{
       if(room.match?.id!==m.id)throw Error('stale')
-      try{return await api('room',{code:room.code,op:'turn',match:m.id,command,data})}
+      try{return displayBoard(g,await api('room',{code:room.code,op:'turn',match:m.id,command,data}),lang)}
       catch(e){throw Error(errorText(e.message))}
       finally{if(command!=='dirty')refresh()}
     },
@@ -227,6 +228,9 @@ const bodyShell=()=>`<div class="wrap room-shell">
     ${chatArea()}
   </aside></div></div>`
 function paint(next,force=false){
+  displayRoster(next.game,next.members.filter(p=>p.seat),lang)
+  displayRoster(next.game,next.match?.watch.rows,lang)
+  displayRoster(next.game,next.match?.results,lang)
   const prev=room
   room=next
   const match=room.match,participant=match?.participant

@@ -1,4 +1,4 @@
-import {publicSummary,turn,results,rng} from './shared.mjs'
+import {publicSummary,turn,results,rng,nameFlags} from './shared.mjs'
 import {check} from '../validation.mjs'
 export default async function adapter(load) {
   const {createGame,advance,tile}=await load('engine.js'), {chooseMove}=await load('bot.js')
@@ -51,7 +51,7 @@ export default async function adapter(load) {
         rounds:g.rounds,deadline:s.deadline,now,autoPlay:true,
         turnSeconds:s.settings.turnSeconds??60,hints:s.settings.hints??true,
         ...(g.turn===i?{draft:s.draft,draftSeq:s.draftSeq}:{}),
-        seats:s.seats.map(({name,bot})=>({name,bot})),
+        seats:s.seats.map(p=>({name:p.name,...nameFlags(p)})),
         game:{...fields,pool:[],poolCount:pool.length,players:players.map(({name,rack,opened,score,wins},j)=>({
           name,rack:j===i?rack:[],rackCount:rack.length,opened,score,wins
         }))}}

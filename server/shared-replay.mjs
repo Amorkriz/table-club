@@ -1,4 +1,5 @@
 import {levels} from '../dist/room/splendor-options.js'
+import {merchantIds} from '../dist/room/bot-names.js'
 import {one,rows} from './db.mjs'
 import {patch} from './history.mjs'
 import {check} from './validation.mjs'
@@ -72,13 +73,16 @@ export async function sharedReplay(db,id,user){
     FROM match_events e LEFT JOIN match_snapshots s USING(match_id,seq)
     WHERE e.match_id=$1 ORDER BY e.seq`,[id])
   check(events.length===info.seq+1,'unavailable',503)
-  let state
+  let state,merchants
   const frames=[]
   for(const event of events){
     check(event.seq===frames.length&&(event.seq%16!==0||event.state),'unavailable',503)
     state=event.state??patch(state,event.delta)
+    // Work only from the initial deal. A human handed over to AI later
+    // remains anonymous and never contributes a nickname to the replay.
+    if(event.seq===0)merchants=merchantIds(state.game.players)
     frames.push(sharedFrame(state.game,event,frames.at(-1)))
   }
   check(state.game.over===true,'unavailable',503)
-  return {shared:true,game:'splendor',participant:info.participant,frames}
+  return {shared:true,game:'splendor',participant:info.participant,merchants,frames}
 }

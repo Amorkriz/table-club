@@ -227,6 +227,8 @@ details[open] summary+form,form details[open]{border-bottom:1px solid var(--line
 .seat.empty-seat i{display:grid;place-items:center;border-radius:50%;width:35px;height:35px;border:1px solid #d1d8cc}
 .seat .pawn{font-size:31px}
 .seat strong{font-size:.93rem;max-width:99%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-top:4px}
+.seat:has(.long-bot){container-type:inline-size}
+.seat strong.long-bot{font-size:clamp(.66rem,15cqi,.92rem);letter-spacing:-.025em}
 .seat small{font-size:.8rem;color:var(--quiet)}
 .seat>.ico{position:absolute;right:8px;top:9px;font-size:.8rem;color:#96713e}
 .seat-no{position:absolute;left:10px;top:8px;font-size:.77rem;font-weight:600;color:var(--quiet)}
@@ -313,6 +315,7 @@ body.playing{height:100dvh;min-height:0;overflow:hidden}
 .watch-board>.line{margin-bottom:13px;color:#f7dc9e}
 .watch-board small{display:block;margin-top:6px}
 .rank-row,.watch-row{padding:13px 5px;border-bottom:1px solid var(--line)}
+.bot-mark{display:inline-block;vertical-align:.1em;margin-left:.5em;font:700 .68rem/1.4 system-ui,sans-serif;letter-spacing:.03em;padding:0 .38em;color:#476359;background:#e4ebe3;border:1px solid #cbd8cd;border-radius:5px}
 .watch-row>span:not(.pawn),.rank-row>span:not(.pawn){flex:1;overflow-wrap:anywhere}
 .watch-row small{display:block;color:var(--quiet)}
 .watch-row i{font-style:normal;font-size:.82rem;color:var(--pine);margin-left:10px}

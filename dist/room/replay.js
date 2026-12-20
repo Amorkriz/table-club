@@ -1,10 +1,16 @@
-import {$,view,query,actions,t,tr,title,escape as esc,link,tool,btn,icon,href,api,date,toast,errorText,show,close} from './common.js'
+import {lang,$,view,query,actions,t,tr,title,escape as esc,link,tool,btn,icon,href,api,date,toast,errorText,show,close} from './common.js'
 import {mount} from './frame.js'
 import {label} from './watch.js'
+import {displayBoard,displayRoster} from './bot-names.js'
 
 export async function openReplay(){
   const id=query.get('id')||''
-  const get=(n,list=0)=>api('replay?id='+encodeURIComponent(id)+'&step='+n+'&list='+list)
+  const get=async(n,list=0)=>{
+    const data=await api('replay?id='+encodeURIComponent(id)+'&step='+n+'&list='+list)
+    displayBoard(data.info.game_id,data.frame,lang)
+    if(list)displayRoster(data.info.game_id,data.watch.rows,lang)
+    return data
+  }
   const first=await get(0,1)
   const {info,timeline}=first
   let seq=0,update,busy=false,playing=false,timer,delay=1700,revision=0
@@ -29,7 +35,9 @@ export async function openReplay(){
   const play=$('[data-action=auto]')
   function describe(item){
     const when=new Date(item.at).toLocaleTimeString(t('zh-CN','en-GB'),{hour12:false})
-    return when+' · '+(item.name?item.name+' · ':'')+label(item.action)
+    // Keep redacted actors hidden, including private Ninja reactions.
+    const actor=item.name&&first.watch.rows[item.actor]?.name
+    return when+' · '+(actor?actor+' · ':'')+label(item.action)
   }
   function display(){
     slider.value=seq

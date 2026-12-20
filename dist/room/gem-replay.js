@@ -1,5 +1,6 @@
-import {$,view,panel,query,home,actions,icon,t,title,btn,link,tool,show,close,toast,escape as esc} from './common.js'
+import {lang,$,view,panel,query,home,actions,icon,t,title,btn,link,tool,show,close,toast,escape as esc} from './common.js'
 import {levelName} from './splendor-options.js'
+import {merchantName} from './bot-names.js'
 import {DECKS,NOBLES} from '/splendor/cards.js'
 import {artwork,gem,compass} from '/splendor/icons.js'
 
@@ -24,7 +25,9 @@ function assignArt(frames){
 const assets='/splendor/assets/'
 const tiers=['I','II','III']
 const colors=t(['钻石','蓝宝石','祖母绿','红宝石','缟玛瑙','黄金'],['Diamond','Sapphire','Emerald','Ruby','Onyx','Gold'])
-const seat=i=>t(`${i+1} 号位`,`Seat ${i+1}`)
+let merchants=[]
+const seatNumber=i=>t(`${i+1} 号位`,`Seat ${i+1}`)
+const seat=i=>merchants[i]||seatNumber(i)
 const round=n=>t(`第 ${n} 轮`,`Round ${n}`)
 const tier=n=>t(`${n} 级`,`Tier ${n}`)
 const points=n=>t(`${n} 分`,`${n} ${n===1?'pt':'pts'}`)
@@ -173,8 +176,9 @@ function stylesheet(){
   })
 }
 
-export async function openGemReplay({frames,participant}){
+export async function openGemReplay({frames,participant,merchants:ids=[]}){
   await stylesheet()
+  merchants=ids.map(id=>merchantName(id,lang))
   assignArt(frames)
   const name=title('splendor'),count=frames.length-1
   const url=location.origin+'/room/replay?id='+encodeURIComponent(query.get('id'))
@@ -263,7 +267,8 @@ export async function openGemReplay({frames,participant}){
     detail:()=>popup(round(frames[seq].move.round)+' · '+t('第 '+seq+' 步','Move '+seq),details(frames[seq],frames[seq-1])),
     seat:value=>{
       const p=frames[seq].players[Number(value)]
-      popup(seat(Number(value))+' · '+points(p.score),`<p>${playerLabel(p)}</p>${supply(p)}
+      const position=merchants[value]?seatNumber(Number(value))+' · ':''
+      popup(seat(Number(value))+' · '+points(p.score),`<p>${position}${playerLabel(p)}</p>${supply(p)}
         ${list(t('预留牌','Reserved'),p.reserved)}${list(t('已购买','Purchased'),p.cards)}${list(t('到访贵族','Nobles'),p.nobles)}`)
     },
     deck:value=>{

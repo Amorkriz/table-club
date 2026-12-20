@@ -1,4 +1,4 @@
-import {publicSummary,seatID,results} from './shared.mjs'
+import {publicSummary,seatID,results,nameFlags} from './shared.mjs'
 import {check} from '../validation.mjs'
 export default async function adapter(load) {
   const {setup,move,viewGame}=await load('game.mjs')
@@ -31,7 +31,8 @@ export default async function adapter(load) {
     replace(s,i,now){player(s,i).bot=true;schedule(s,now)},
     view(s,i){
       const g=s.game, v=viewGame(g,player(s,i))
-      for(const q of v.players)q.online=true
+      // Players can trade places on the boat. Identity follows the player id.
+      for(const q of v.players)Object.assign(q,{online:true},nameFlags(s.seats[Number(q.id.slice(1))]))
       return {...v,code:s.code,format:g.format,host:seatID(s.host),started:true,rev:s.version,step:s.version,log:g.log}
     },
     watch(s){

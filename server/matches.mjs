@@ -62,6 +62,7 @@ export async function change(db,engines,r,m,now,event){
   }else if(op==='takeover'){
     check(state.seats[seat]&&!state.seats[seat].bot)
     state.seats[seat].bot=true
+    state.seats[seat].took_over=true
     if(state.host===seat)state.host=state.seats.findIndex(p=>!p.bot)
     if(state.host===-1){await abort(db,r,m);return}
     a.replace(state,seat,now)

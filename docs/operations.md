@@ -50,6 +50,7 @@ npm start
 | `/room/honors`、`/room/scores`、`/room/friends` | 荣誉、排行榜、好友 |
 | `/club-api/`、`/club-play/<game>/` | 同源 JSON 接口和牌桌文档。游戏静态资源由各自的目录提供 |
 | `server/rooms.mjs`、`server/matches.mjs` | 房间行锁、角色和座位检查、服务端落子、电脑节奏、结算与荣誉 |
+| `dist/room/bot-names.js` | 六款游戏的中英文电脑昵称、重名处理和旧编号兼容。每款游戏的名字对按固定顺序维护，新增商人时保留已有下标 |
 | `server/history.mjs` | 起点和每 16 步的完整状态、中间变更及按座位还原的回放 |
 | `server/shared-replay.mjs` | 只按单个对局 ID 还原已完赛璀璨宝石的匿名回放，不提供公开列表 |
 
@@ -58,7 +59,7 @@ npm start
 - 身份和关系使用 `users`、`user_identities`、`sessions`、`friendships`。
 - 聚会使用 `games`、`rooms`、`room_members`、`room_messages`。房间最多保留最近 60 条聊天，关闭后移除聊天和成员。
 - 对局使用 `matches`、`match_players`、`match_events`、`match_snapshots`。开局时固定参赛名单，个人回放限制在参赛者本人当时能看到的信息，电脑接管后不再开放后续私人视角。
-- `GET /club-api/shared-replay?id=<uuid>` 仅当数据库中游戏为 `splendor` 且状态为 `finished` 时返回匿名全桌回放。历史链接和新链接通用，房间换游戏或关闭后仍有效。响应按字段提取牌面、筹码、座次和操作，不含姓名、账号、头像、房间码、原始日志、聊天和时间戳。无需创建访客。其他游戏、进行中、中止和未知对局返回相同的未开放结果。`GET /club-api/replay` 仍仅供参赛者本人使用。
+- `GET /club-api/shared-replay?id=<uuid>` 仅当数据库中游戏为 `splendor` 且状态为 `finished` 时返回匿名全桌回放。历史链接和新链接通用，房间换游戏或关闭后仍有效。响应按字段提取牌面、筹码、座次和操作，不含姓名、账号、头像、房间码、原始日志、聊天和时间戳。仅开局即为电脑的座位带有固定商人表下标，真人及中途托管的座位均为 `null`。无需创建访客。其他游戏、进行中、中止和未知对局返回相同的未开放结果。`GET /club-api/replay` 仍仅供参赛者本人使用。
 - 荣誉使用 `achievements`、`user_achievements`。排行榜由已结算结果计算，排除中止、接管及未授权公开的成绩。
 
 访客通过浏览器会话识别。当前有效期为 180 天，服务器只保存会话摘要。通行密钥需要支持 WebAuthn 的安全环境。不要将私有牌面、会话、密码或完整状态写入分享链接、公开日志或分析服务。数据库备份包含私人信息，应限制访问。

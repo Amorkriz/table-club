@@ -1,6 +1,6 @@
 import {turnFields,connectTurns,turnSummary} from './turn-options.js'
 import {levels,levelName,seatLevel,defaultLevelField} from './splendor-options.js'
-import {$,t,tr,library,escape as esc,find,title,box,btn,tool,icon,pawn,opts,show,submit,person,link,href} from './common.js'
+import {$,t,tr,library,escape as esc,find,title,box,btn,tool,icon,pawn,opts,show,submit,person,link,href,rosterName} from './common.js'
 import {titleField,passwordField} from './entry.js'
 
 export const own=r=>r.members.find(p=>p.id===r.me)
@@ -47,7 +47,7 @@ export function roomHeading(r){
 function seat(r,index){
   const p=r.members.find(p=>p.seat===index)
   if(p)return `<button data-action="member" type="button" data-value="${p.id}" class="seat taken ${p.id===r.me?'you':''}">
-    <span class="seat-no">${index}</span>${pawn(p.avatar)}<strong>${esc(p.name)}</strong>
+    <span class="seat-no">${index}</span>${pawn(p.avatar)}<strong${p.bot&&p.name.length>8?' class="long-bot"':''}>${esc(p.name)}</strong>
     <small>${p.bot?status(r,p):!p.online?t('离线','Offline'):p.id===r.me?t('我的座位','You'):p.user_id===r.host?t('房主','Host'):t('已入座','Seated')}</small>
     ${p.bot&&host(r)?icon('close'):p.user_id===r.host?icon('crown'):''}</button>`
   return `<button class="seat empty-seat" type="button" data-action="seat" data-value="${index}"><span class="seat-no">${index}</span>
@@ -118,7 +118,7 @@ function gemSettings(r){
     const bots=numbers.filter(n=>!bySeat(n)||bySeat(n).bot)
     rows.hidden=!bots.length
     rows.innerHTML=`<small>${t('按座位调整难度，仅电脑入座时生效。','Seat overrides apply only to bots.')}</small>`+bots.map(n=>`<label class="field">
-      <span>${seatName(n)} · ${bySeat(n)?t('电脑','Bot'):t('空位','Open')}</span>
+      <span>${seatName(n)} · ${bySeat(n)?esc(bySeat(n).name):t('空位','Open')}</span>
       <select name="bot${n}" data-seat="${n}">${opts([['',t('跟随默认','Use default')],...choices],overrides[n-1]??'')}</select>
     </label>`).join('')
   }
@@ -163,7 +163,7 @@ export function editRoom(r){
 }
 export function results(r){
   return `<div class="ranks">${r.match.results.map(p=>`<div class="rank-row"><b class="place">${p.won?icon('cup'):p.place}</b>${pawn(p.avatar)}
-    <span>${esc(p.name)}${p.took_over?t(' · 托管',' · Bot takeover'):''}</span><b>${p.score}</b></div>`).join('')}</div>
+    <span>${rosterName(p)}${p.took_over?t(' · 托管',' · Bot takeover'):''}</span><b>${p.score}</b></div>`).join('')}</div>
     ${r.game==='splendor'&&r.match.status==='finished'
       ?link('/room/replay?id='+r.match.id,t('上帝视角回放','Full table replay'),'play','small')
       :r.match.participant?link('/room/replay?id='+r.match.id,t('查看我的回放','My replay'),'time','small'):''}`
