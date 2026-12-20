@@ -4,6 +4,9 @@
   const $=selector=>document.querySelector(selector);
   const $$=selector=>Array.from(document.querySelectorAll(selector));
   const icons={
+    add:'<path d="M12 5v14M5 12h14"/>',
+    profile:'<circle cx="12" cy="8" r="4"/><path d="M4.5 21a7.5 7.5 0 0 1 15 0"/>',
+    cup:'<path d="M6 4h12v6a6 6 0 0 1-12 0ZM6 6H2q0 7 5 7M18 6h4q0 7-5 7M12 16v4M8 21h8"/>',
     people:'<circle cx="9" cy="7" r="3.4"/><path d="M2 20c0-4.4 2.9-7 7-7s7 2.6 7 7M16 4a3.4 3.4 0 0 1 0 6.5M18 14q4 1 4 6"/>',
     cards:'<g transform="rotate(12 14 12)"><rect x="8" y="4" width="12" height="16" rx="2"/><path d="m14 9 2.3 3-2.3 3-2.3-3z"/></g><path d="M5 18 2 5a1.2 1.2 0 0 1 1-1.5l5-1"/>',
     down:'<path d="m6 9 6 6 6-6"/>',
@@ -19,6 +22,7 @@
   const icon=name=>`<svg aria-hidden="true" viewBox="0 0 24 24" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" fill="none" stroke="currentColor">${icons[name]}</svg>`;
   const words={
     brand:['凑一桌','Table Club'],imprint:['TABLE CLUB','COGNIFLUX'],switch:['EN','中文'],
+    create:['开房','Host'],enterCode:['加入','Join'],profile:['我的','Profile'],scores:['排行榜','Rankings'],backRoom:['回到房间','Resume'],
     join:['加入房间','Join a room'], all:['全部游戏','All games'],liked:['我的收藏','Favorites'],recent:['最近打开','Recents'],
     people:['人数不限','Any group size'],genre:['所有玩法','All categories'],byPeople:['按人数筛选','Player count'],byGenre:['按玩法筛选','Game category'],
     roll:['掷骰子，帮我选','Roll for me!'], rolling:['掷骰中…','Rolling…'], reset:['清除筛选','Clear filters'],
@@ -85,34 +89,11 @@
       }
     } catch { /* A muted or unsupported audio context should not block the library. */ }
   }
-  const diamond=`<svg class="gem" viewBox="0 0 180 118" aria-hidden="true">
-    <g fill="none" stroke="currentColor"><path d="m5 45 30 5 39 38-39-28-17-1m157-14-30 5-39 38 39-28 17-1M29 23l11 14 6-3 6 9m99-20-11 14-6-3-6 9M90 0v11M67 4l5 10m41-10-5 10M57 82l33 26 33-26" stroke-width="1.8"/></g>
-    <path fill="#0c5866" stroke="currentColor" stroke-width="4" d="M43 49 64 21h52l21 28-47 47z"/>
-    <path fill="#68f1d4" d="M47 47 65 24l8 23 17-23 17 23 8-23 18 23z"/><path fill="#32b19c" d="m65 24 9 22 16-22 16 22 9-22zM48 50l24-1 16 42z"/>
-    <path fill="#178091" d="m90 24-15 23 30 1zm20 26 21 1-36 39z"/><path fill="#b9fff2" d="m75 50 30-1-15 41z"/><path fill="#fffde0" d="M117 6q0 19 18 21-17 0-18 19-1-18-18-19 18-2 18-21Z"/>
-  </svg>`;
-  const sun=`<svg class="sun" viewBox="0 0 100 100" aria-hidden="true">${Array.from({length:16},(_,i)=>`<path fill="currentColor" transform="rotate(${i*22.5} 50 50)" d="m50 1 6 19-6 8-6-8Z"/>`).join('')}<circle cx="50" cy="50" r="26" stroke="currentColor" stroke-width="5" fill="#95471a"/><path fill="currentColor" d="M50 28 68 45v12L50 72 32 57V45Z"/><path fill="#234d3f" d="m50 36 9 14-9 14-9-14z"/></svg>`;
-  const crest={
-    splendor:diamond,incan:sun,
-    ninja:'<span class="seal">忍</span>',
-    rummy:'<span class="lozenge">◆</span>',
-    tide:'<svg class="compass" viewBox="0 0 60 60"><circle stroke="currentColor" stroke-width="1.8" fill="none" cx="30" cy="30" r="20"/><path fill="currentColor" d="M30 0 35 24 60 30 35 35 30 60 25 35 0 30 25 24Z"/><circle cx="30" cy="30" r="3" fill="#27404e"/></svg>',
-    wonders:'<svg class="lyre" viewBox="0 0 74 48"><path fill="currentColor" d="m0 15 37-15 37 15zM6 18h62v4H6zM4 43h66v4H4zm6-18h7v15h-7zm16 0h7v15h-7zm15 0h7v15h-7zm16 0h7v15h-7z"/></svg>'
-  };
-  function box(g) {
-    const title=en&&g.id==='ninja'?'Night <em>of the</em> Ninja':tr(g.title);
-    return `<span class="package ${g.style||'standard'}" style="--edge:${g.color}" aria-hidden="true">
-      <span class="solids">
-        <span class="board bottom"></span>
-        <span class="board spine"><i></i><b>${tr(g.title)}</b><i></i></span>
-        <span class="board lid">
-          <img class="art" alt="" draggable="false" src="./assets/${g.image}">
-          <span class="washer"></span>
-          <span class="frame"></span>
-          <span class="lettering">${crest[g.id]||''}<strong>${title}</strong>${en?'<span class="flourish"></span>':`<small lang="en">${g.title[1]}</small>`}</span>
-        </span>
-      </span>
-    </span>`;
+  const box=g=>window.clubBox(g,en);
+  const local=location.hostname==='localhost'&&location.port==='19371';
+  const club=location.hostname==='cogniflux.me'||local;
+  function roomLink(section) {
+    return '/room/'+section+'?lang='+(en?'en':'zh');
   }
   function meta(g){
     return `<span class="meta">${icon("people")}<span>${range(g.players)}<span class="unit">${en?' players':' 人'}</span></span><i></i><span>${tr(g.type)}</span></span>`;
@@ -142,6 +123,7 @@
   }
   function attachLaunch(anchor,g) {
     anchor.href=link(g,undefined,en?'en':'zh');
+    if(local)anchor.href=anchor.href.replace('https://cogniflux.me',location.origin);
     anchor.onclick=()=>{record(g);clickSound('tap')};
     anchor.onauxclick=e=>{if(e.button===1) record(g)};
   }
@@ -214,6 +196,20 @@
     button.title=button.getAttribute('aria-label');
   }
   function localize(){
+    if(club){
+      document.body.classList.add('with-club');
+      for(const [key,path] of [['create','new'],['profile','me'],['scores','scores']]){
+        const a=$('#'+key);
+        a.hidden=false;a.href=roomLink(path);a.title=t(key);a.setAttribute('aria-label',t(key));
+      }
+      $('#join [data-text]').dataset.text='enterCode';
+      const code=read('room','');
+      if(/^T[A-HJ-NP-Z2-9]{7}$/.test(code)){
+        $('#back-room').hidden=false;
+        $('#back-room').href='/room/'+code;
+        $('#back-room b').textContent=code;
+      }
+    }
     document.documentElement.lang=en?'en':'zh-CN';
     document.title=en?'Table Club · Board Games':'凑一桌 · 桌游馆';
     $$('[data-text]').forEach(el=>el.textContent=t(el.dataset.text));
@@ -279,6 +275,7 @@
       (en?`${fmt.length} letters or digits, excluding I, O, 0 and 1.`:`${fmt.length} 位字母或数字，不含 I、O、0 和 1。`);
   }
   $('#join').onclick=()=>{
+    if(club){location.assign(roomLink('join'));return}
     effectId++;
     select.value='';
     adjustRoom();

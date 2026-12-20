@@ -11,6 +11,7 @@
   <link rel="stylesheet" href="./style.css">
   <script src="./games.js" defer></script>
   <script src="./die/die.js" defer></script>
+  <script src="./boxes.js" defer></script>
   <script src="./club.js" defer></script>
 </head>
 <body>
@@ -26,13 +27,17 @@
         <button data-tab="recent" aria-pressed="false"><span data-text="recent">最近打开</span></button>
       </nav>
       <div class="utilities">
+        <a class="icon-btn" hidden id="scores"><span data-icon="cup"></span></a>
+        <a class="icon-btn" hidden id="profile"><span data-icon="profile"></span></a>
         <button class="icon-btn" id="audio" aria-label="开启音效" type="button"></button>
         <button class="lang" id="language" type="button"><span data-icon="globe"></span><span data-text="switch" lang="en">EN</span></button>
         <button class="primary" type="button" id="join"><span data-icon="door"></span><span data-text="join">加入房间</span></button>
+        <a hidden class="primary" id="create"><span data-icon="add"></span><span data-text="create"></span></a>
       </div>
     </div>
   </header>
   <main class="wrap">
+    <a hidden id="back-room"><span data-icon="door"></span><span data-text="backRoom"></span><b></b> →</a>
     <div class="intro">
       <div class="picker">
         <h1 id="headline">今晚玩什么？</h1>

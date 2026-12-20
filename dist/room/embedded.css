@@ -1,0 +1,15 @@
+/* The shared header owns the language, invite and room controls on every table.
+   These styles are never loaded by a standalone game. */
+:root[data-club-board] :is(#language,[data-act=lang],[data-act=language],[data-cmd=lang],[data-cmd=language],[data-cmd=fullscreen]){display:none!important}
+:root[data-club-board=incan] .roomhead>div:first-child,
+:root[data-club-board=incan] .roomhead [data-do=leave],
+:root[data-club-board=incan] .abortGame,
+:root[data-club-board=splendor] header [data-act=room],
+:root[data-club-board=rummy] .roomno,
+:root[data-club-board=ninja] .roomLabel,
+:root[data-club-board=tide] .roomid{display:none!important}
+:root[data-club-board=incan] .roomhead{justify-content:space-between}
+:root[data-club-board=tide] #bar .identity{margin-right:auto}
+:root[data-replay] button{cursor:default!important}
+:root[data-replay] *{scroll-behavior:auto!important;animation-duration:0s!important;transition-duration:0s!important}
+:root[data-replay] :is([data-cmd=exit],[data-cmd=leave],[data-act=exit],#leave,[data-do=reset],[data-cmd=again],[data-do=again]){visibility:hidden!important}

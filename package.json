@@ -1,0 +1,18 @@
+{
+  "name": "table-club",
+  "version": "2.0.0",
+  "private": true,
+  "license": "MIT",
+  "engines": {
+    "node": ">=22.14"
+  },
+  "scripts": {
+    "start": "node server/main.mjs",
+    "migrate": "node server/migrate.mjs",
+    "test": "node --test test/*.test.*"
+  },
+  "dependencies": {
+    "@simplewebauthn/server": "13.3.2",
+    "pg": "8.23.1"
+  }
+}

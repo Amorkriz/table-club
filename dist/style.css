@@ -362,3 +362,64 @@ dialog label{display:block;margin:21px 0 6px;font-size:.94rem;font-weight:600}
  *,*:before,*:after{transition:none!important;animation:none!important}
  .visit:hover .solids,.visit:focus-visible .solids{transform:rotateX(8deg) rotateY(13deg) rotateZ(-1.8deg)}
 }
+/* Persistent room controls */
+.with-club .utilities{gap:8px}
+.with-club #language:before{display:none}
+.with-club #language{margin:0 7px}
+.with-club #join,.with-club #create{padding-inline:16px;min-height:43px;white-space:nowrap}
+.with-club #join{color:var(--green);background:transparent;border:1px solid #a6b1a2}
+.with-club #join:hover,.with-club .icon-btn:hover{background:#1847390b}
+.with-club #create{box-shadow:inset 0 1px #fff3,0 2px #0b382f}
+#back-room{display:flex;gap:10px;align-items:center;width:fit-content;padding:8px 16px;margin-top:18px;border-radius:18px;background:#e7ecdf;color:#184739;font-size:.88rem}
+#back-room b{letter-spacing:.07em}
+#back-room:not([hidden])+.intro{padding-top:19px}
+@media(max-width:1160px){
+ .with-club .topbar{gap:12px}
+ .with-club nav{margin-left:10px;gap:21px}
+ .with-club .utilities{gap:3px}
+ .with-club .utilities .icon-btn{min-width:38px}
+ .with-club #join,.with-club #create{padding-inline:12px}
+}
+@media(max-width:1020px){
+ .with-club .topbar{position:relative;flex-wrap:wrap;padding-top:12px;gap:2px}
+ .with-club nav{width:100%;order:3;margin:0;gap:clamp(16px,4.8vw,32px)}
+ .with-club nav button{min-height:50px}
+ .with-club #profile,.with-club #scores{position:absolute;right:0;bottom:4px}
+ .with-club #scores{right:43px}
+ .with-club #language{margin:0 5px}
+}
+@media(max-width:535px){
+ .with-club #join,.with-club #create{font-size:.87rem;min-height:37px;gap:3px}
+ .with-club #join [data-text]{font-size:.87rem}
+ .with-club #join [data-text]:before{display:none}
+ .with-club #join [data-icon],.with-club #language [data-icon]{display:none}
+ .with-club #language{margin:0 3px;min-width:30px}
+ .with-club .utilities{gap:4px}
+ .with-club .utilities .icon-btn{min-width:33px}
+ .with-club nav{gap:14px}
+ .with-club nav button{font-size:.88rem}
+ .with-club #scores{right:35px}
+}
+@media(max-width:396px){
+ .with-club #create [data-icon]{display:none}
+ .with-club #language{margin:0}
+ .with-club #join,.with-club #create{padding-inline:9px}
+ .with-club .brand b{font-size:1.12rem}
+ .with-club .brand img{width:32px;height:32px}
+ .with-club .brand small{letter-spacing:.12em}
+ .with-club nav{gap:12px}
+ .with-club nav button{font-size:.81rem}
+}
+@media(max-width:352px){
+ .with-club .brand span{display:none}
+ .with-club nav{gap:11px}
+ .with-club #scores{right:32px}
+}
+@media(max-width:535px){
+ .with-club nav{justify-content:space-between;padding-right:82px}
+ .with-club nav button{min-width:0}
+}
+@media(max-width:352px){
+ .with-club nav{padding-right:67px}
+ .with-club nav button{font-size:.77rem}
+}

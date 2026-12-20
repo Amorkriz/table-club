@@ -1,0 +1,269 @@
+import {test,before,after} from 'node:test'
+import assert from 'node:assert/strict'
+import {randomBytes} from 'node:crypto'
+import {join} from 'node:path'
+import {pathToFileURL} from 'node:url'
+import pg from 'pg'
+import {createPool,one} from '../server/db.mjs'
+import {migrate} from '../server/migrate.mjs'
+import {seatRules,gameSettings,maxSeats,library,loadGames} from '../server/engines.mjs'
+import {guest,me,past,editProfile,friendship,leaderboard} from '../server/players.mjs'
+import {createRoom,readRoom,mutateRoom,processTick,housekeeping} from '../server/rooms.mjs'
+import {getMatch,board,distinctNames} from '../server/matches.mjs'
+import {diff,patch,replay,restore,recordable,canonical} from '../server/history.mjs'
+
+test('one table cap, legal player counts, late entry policy and variants',()=>{
+  const rules=seatRules(library.ninja,3,11)
+  assert.equal(rules.canStart,false)
+  assert.equal(rules.min,2)
+  assert.equal(rules.next,4)
+  assert.equal(seatRules(library.ninja,4,8).canStart,true)
+  const poker={players:[2,3,4,5,6,7,8],joinAt:'hand'}
+  assert.equal(seatRules(poker,4,8).canStart,true)
+  assert.equal(seatRules(poker,4,8,'playing').canSit,false)
+  assert.equal(seatRules(poker,4,8,'playing','hand').canSit,true)
+  assert.equal(seatRules(poker,8,8,'playing','hand').canSit,false)
+  assert.equal(seatRules(library.splendor,2,4,'playing','hand').canSit,false)
+  assert.equal(maxSeats('tide',gameSettings('tide',{format:'both'})),8)
+  assert.equal(maxSeats('tide',gameSettings('tide')),6)
+  assert.throws(()=>gameSettings('tide',{format:'oops'}),/options/)
+  assert.throws(()=>gameSettings('rummy',{rounds:80}),/options/)
+})
+test('replays preserve nested edits, deletion, truncation and explicit nulls',()=>{
+  const a={x:[1,null,2,{y:4,b:4}],z:'bye',t:[2,4,5]}
+  const b={x:[null,null,4,{y:4,c:[8]},true],t:[2],v:null}
+  assert.deepEqual(patch(structuredClone(a),diff(a,b)),b)
+  assert.deepEqual(patch(structuredClone(b),diff(b,a)),a)
+  assert.throws(()=>patch({},[[['__proto__','x'],1]]))
+  assert.deepEqual(recordable({draft:[1],dirty:true,draftSeq:2,normal:3}),{normal:3})
+})
+test('equal names can still be identified in every engine',()=>{
+  const seats=Array.from({length:11},()=>({name:'ABCDEFGHIJKL'}))
+  const names=distinctNames(seats).map(x=>x.name)
+  assert.equal(new Set(names).size,11)
+  assert(names.every(n=>[...n].length<=12))
+})
+
+const run=process.env.CLUB_TEST_DATABASE==='1'
+const integration=(name,fn)=>test(name,{skip:!run,timeout:240_000},fn)
+let admin,pool,engines
+const schema='club_test_'+randomBytes(9).toString('hex')
+before(async()=>{
+  if(!run)return
+  engines=await loadGames()
+  assert.equal(Object.keys(engines).length,6)
+  admin=createPool()
+  await admin.query('CREATE SCHEMA '+schema)
+  pool=new pg.Pool({max:5,connectionString:process.env.DATABASE_URL||undefined,options:'-c search_path='+schema})
+  assert.equal((await one(pool,'SELECT current_schema() s')).s,schema)
+  await migrate(pool);await migrate(pool)
+})
+after(async()=>{
+  if(!run)return
+  await pool?.end()
+  if(admin){await admin.query('DROP SCHEMA IF EXISTS '+schema+' CASCADE');await admin.end()}
+})
+const user=async name=>(await guest(pool,{name})).user
+const create=async(who,options={})=>(await createRoom(pool,engines,who,options)).code
+const room=(who,code,op,extra={},now)=>mutateRoom(pool,engines,who,code,{op,...extra},now)
+const get=(who,code)=>readRoom(pool,engines,who,code,0)
+const actor=(r,u)=>r.members.find(m=>m.user_id===u.id)
+integration('join before selecting, password check, racing seats, watching and stable switch',async()=>{
+  const [a,b,c]=await Promise.all(['A','B','C'].map(user))
+  const code=await create(a,{password:'hello',title:'围炉'})
+  assert.deepEqual(await get(b,code),{code,preview:true,locked:true,game:null})
+  await assert.rejects(room(c,code,'join',{password:'bad!'}),/locked/)
+  await Promise.all([b,c].map(p=>room(p,code,'join',{password:'hello'})))
+  const game='splendor'
+  await assert.rejects(room(c,code,'game',{game}),/host/)
+  await room(a,code,'game',{game})
+  const race=await Promise.allSettled([b,c].map(p=>room(p,code,'seat',{game,seat:2})))
+  assert.equal(race.filter(x=>x.status==='fulfilled').length,1)
+  const r=await get(a,code)
+  const seated=actor(r,b).seat?b:c
+  const viewer=seated===b?c:b
+  assert.equal(r.capacity,20);assert.equal(r.seats,4);assert.equal(r.rules.min,2)
+  await room(viewer,code,'watch')
+  await room(a,code,'start',{game})
+  const live=await get(viewer,code),id=live.match.id
+  assert.equal(live.match.participant,false)
+  await assert.rejects(room(viewer,code,'seat',{game}),/active/)
+  await assert.rejects(board(pool,engines,viewer,id),/watch/)
+  await assert.rejects(room(viewer,code,'turn',{match:id,command:'action',data:{}}),/watch/)
+  await assert.rejects(room(a,code,'game',{match:id,game:'wonders'}),/active/)
+  await room(viewer,code,'queue',{match:id})
+  await room(a,code,'stop',{match:id,confirm:true})
+  const after=await get(a,code)
+  assert.equal(actor(after,viewer).seat,3)
+  await room(viewer,code,'watch')
+  await room(a,code,'chat',{body:'Same table. 新游戏'})
+  await room(a,code,'game',{game:'ninja'})
+  const switched=await get(a,code)
+  assert.equal(switched.code,code)
+  assert.equal(switched.messages[0].body,'Same table. 新游戏')
+  assert.equal(switched.members.length,3)
+  assert.equal(switched.members.filter(x=>x.seat).length,0)
+  assert.equal(actor(switched,viewer).mode,'watching')
+  assert.equal((await past(pool,a,{}))[0].status,'aborted')
+  await assert.rejects(replay(pool,engines,viewer,id,0),/missing/)
+  assert.equal((await me(pool,a)).stats.length,0)
+  await friendship(pool,a,{other:b.id})
+  assert(!(await me(pool,a)).friends[0].accepted)
+  await friendship(pool,b,{other:a.id})
+  assert((await me(pool,a)).friends[0].accepted)
+  await room(a,code,'leave')
+  assert((await get(b,code)).host!==a.id)
+})
+integration('the last active human aborts safely, both guests and credentials expire independently',async()=>{
+  const a=await user('A'),b=await user('B')
+  const game='splendor',code=await create(a,{game})
+  await room(b,code,'join')
+  await room(a,code,'bots',{game,count:1})
+  await room(a,code,'start',{game})
+  const match=(await get(a,code)).match.id
+  await room(a,code,'watch',{match,confirm:true})
+  const watched=await get(a,code)
+  assert(!watched.match&&!actor(watched,a).seat)
+  await pool.query("UPDATE rooms SET updated_at=now()-interval '25 hours' WHERE code=$1",[code])
+  await housekeeping(pool)
+  assert((await get(b,code)).code===code)
+  await pool.query("UPDATE room_members SET last_seen=now()-interval '25 hours' WHERE room_code=$1",[code])
+  await housekeeping(pool)
+  await assert.rejects(get(a,code),/missing/)
+})
+async function humanMove(id,s){
+  const load=key=>import(pathToFileURL(join(engines[id].root,key)).href)
+  const {version,game:g}=s
+  const frame=engines[id].view(s,0,Date.now())
+  if(id==='ninja'){
+    const {chooseAction}=await load('bot.js')
+    assert(frame.game.actions.length)
+    return ['act',chooseAction(frame.game)]
+  }
+  if(id==='rummy'){
+    const {chooseMove}=await load('bot.js')
+    return ['action',{version,action:g.over?{type:'next'}:chooseMove(g)}]
+  }
+  if(id==='splendor')return ['action',{version,action:(await load('engine.js')).chooseAI(g)}]
+  if(id==='wonders')return ['act',{version,action:(await load('bot.js')).default.choose(frame.game)}]
+  if(id==='tide')return ['play',{step:version,move:(await load('bot.mjs')).choose(frame)||frame.moves.find(x=>!['give','show'].includes(x.op))}]
+  if(id==='incan')return ['action',{ballotId:s.ballot,action:'vote',choice:version%3?'A':'B'}]
+}
+function verifyPublic(id,watch,personal){
+  assert.equal(watch.rows.length,library[id].players[0])
+  for(const key of ['deck','hand','banked','self','secrets','token','dirty','draft','seed','identity','receipts','options','choices','user_id','rack','moves']){
+    assert(!JSON.stringify(watch).includes('"'+key+'":'),key+' leaked in '+id)
+  }
+  assert(!JSON.stringify(personal).includes('"user_id":'))
+  if(id==='splendor'){
+    assert(personal.game.decks.flat().every(x=>x===null))
+    for(const p of personal.game.players.slice(1))assert(p.reserved.every(c=>Object.keys(c).length===1))
+  }
+  if(id==='rummy')assert(personal.game.players.slice(1).every(p=>!p.rack.length))
+  if(id==='incan'&&watch.stage==='choosing')assert(watch.rows.every(x=>x.choice===null))
+  if(id==='wonders')assert(personal.game.players.every(p=>p.hand===undefined))
+}
+for(const game of ['incan','tide','wonders','ninja','splendor','rummy'])integration(game+' completes with bots, restores every recorded step and respects visibility',async t=>{
+  const a=await user('Oak'),v=await user('Spectator')
+  const code=await create(a,{game})
+  await room(v,code,'join')
+  const cap=library[game].players[0]
+  await room(a,code,'bots',{count:cap-1,game})
+  let now=Date.now()
+  await room(a,code,'start',{game},now)
+  const match=(await get(a,code)).match.id
+  await room(v,code,'queue',{match})
+  await assert.rejects(replay(pool,engines,a,match,0),/missing/)
+  await assert.rejects(room(v,code,'seat',{game}),/active/)
+  const captures=[]
+  for(let turn=0;turn<1100;turn++){
+    const m=await getMatch(pool,match)
+    assert.equal(m.seq,turn)
+    const s=m.state
+    captures.push(recordable(s))
+    verifyPublic(game,engines[game].watch(s),engines[game].view(s,0,now))
+    if(m.status==='finished')break
+    if(s.next&&!(game==='rummy'&&s.game.turn===0)){
+      now=s.next+1
+      assert(await processTick(pool,engines,code,now))
+    }else{
+      const [command,data]=await humanMove(game,s)
+      await room(a,code,'turn',{match,command,data},now+=5)
+    }
+  }
+  const end=await get(a,code)
+  assert.equal(end.match.status,'finished')
+  assert.equal(end.match.results.length,cap)
+  assert(end.match.results.some(x=>x.won))
+  const last=await replay(pool,engines,a,match,end.match.seq,true)
+  assert.equal(last.timeline.length,captures.length)
+  await assert.rejects(replay(pool,engines,v,match,0),/missing/)
+  for(const [i,state] of captures.entries()){
+    assert.deepEqual(await restore(pool,match,i),state)
+  }
+  const stats=await me(pool,a)
+  assert(stats.awards.find(x=>x.id==='first').won_at)
+  assert.equal(stats.stats[0].games,1)
+  assert.equal((await leaderboard(pool,a,{game,opponents:'bot'})).length,0)
+  await editProfile(pool,a,{name:a.name,avatar:a.avatar,public_scores:true})
+  assert.equal((await leaderboard(pool,a,{game,period:'month',opponents:'bot'})).length,1)
+  assert.equal((await leaderboard(pool,a,{game,opponents:'human'})).length,0)
+  await room(a,code,'return',{match})
+  assert(actor(await get(a,code),v).seat)
+  t.diagnostic(game+' '+captures.length+' replay frames verified')
+})
+
+integration('two queued people fill one empty place and one AI place without displacing a person',async()=>{
+  const [a,b,c,d]=await Promise.all(['Host','B','C','D'].map(user))
+  const game='splendor',code=await create(a,{game})
+  for(const u of [b,c,d])await room(u,code,'join')
+  await room(b,code,'seat',{game})
+  await room(a,code,'bots',{game,count:1})
+  await room(a,code,'start',{game})
+  const {id:match}= (await get(a,code)).match
+  for(const u of [c,d])await room(u,code,'queue',{match})
+  await room(a,code,'stop',{match,confirm:true})
+  const r=await get(a,code)
+  assert.equal(r.members.length,4)
+  assert.deepEqual([a,b,c,d].map(u=>actor(r,u).seat),[1,2,4,3])
+  await assert.rejects(room(a,code,'game',{game:'ninja',previous:'incan'}),/stale/)
+})
+integration('lost seat cannot see a bot’s new cards in a replay or send a stale move',async()=>{
+  const [a,b]=await Promise.all(['A','B'].map(user))
+  const game='splendor',code=await create(a,{game})
+  await room(b,code,'join')
+  await room(b,code,'seat',{game})
+  await room(a,code,'start',{game})
+  const {id:match}=(await get(a,code)).match
+  await room(a,code,'watch',{match,confirm:true})
+  await assert.rejects(board(pool,engines,a,match),/watch/)
+  await assert.rejects(room(a,code,'turn',{match,command:'action',data:{}}),/watch/)
+  const m=await getMatch(pool,match)
+  assert(await processTick(pool,engines,code,m.state.next+1))
+  await room(a,code,'stop',{match,confirm:true})
+  const partial=await replay(pool,engines,a,match,0,true)
+  assert.equal(partial.info.seq,0)
+  assert.equal(partial.timeline.length,1)
+  await assert.rejects(replay(pool,engines,a,match,2))
+  assert((await replay(pool,engines,b,match,2,true)).info.seq>1)
+})
+integration('room capacity counts people, seats count players, observers can host and invite',async()=>{
+  const a=await user('Viewer')
+  const game='ninja',code=await create(a,{game})
+  await room(a,code,'watch')
+  const people=await Promise.all(Array.from({length:20},(_,i)=>user('P'+i)))
+  for(const p of people.slice(0,19))await room(p,code,'join')
+  await room(people[0],code,'seat',{game})
+  await room(a,code,'bots',{game,count:2})
+  const state=await get(a,code)
+  assert.equal(state.members.length,22)
+  assert.equal(state.rules.canStart,false)
+  await assert.rejects(room(people.at(-1),code,'join'),/full/)
+  await assert.rejects(room(a,code,'start',{game}),/count/)
+  await room(a,code,'bots',{game,count:1})
+  await room(a,code,'start',{game})
+  const {match}=await get(a,code)
+  assert(!match.participant)
+  await assert.rejects(board(pool,engines,a,match.id),/watch/)
+  await room(a,code,'stop',{match:match.id,confirm:true})
+})

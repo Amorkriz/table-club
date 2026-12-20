@@ -1,0 +1,37 @@
+[Unit]
+Description=Table Club private PostgreSQL cluster
+After=local-fs.target
+Before=table-club.service
+
+[Service]
+Type=simple
+User=clubdb
+Group=clubdb
+Environment=LD_LIBRARY_PATH=/srv/table-club/pgsql/lib/x86_64-linux-gnu
+ExecStart=/srv/table-club/pgsql/lib/postgresql/16/bin/postgres -D /srv/table-club/postgres
+ExecReload=/bin/kill -HUP $MAINPID
+KillMode=mixed
+KillSignal=SIGINT
+TimeoutStopSec=90
+Restart=on-failure
+RestartSec=4
+RuntimeDirectory=table-club-pg
+RuntimeDirectoryMode=0750
+UMask=0077
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+ReadWritePaths=/srv/table-club/postgres /run/table-club-pg
+NoNewPrivileges=true
+PrivateTmp=true
+PrivateDevices=true
+RestrictAddressFamilies=AF_UNIX
+MemoryHigh=300M
+MemoryMax=420M
+TasksMax=64
+OOMScoreAdjust=-100
+
+[Install]
+WantedBy=multi-user.target

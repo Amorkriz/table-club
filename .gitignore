@@ -6,3 +6,7 @@ outputs/
 .openai/
 .env
 .env.*
+games.local.json
+*.sqlite*
+*.local
+*.dump

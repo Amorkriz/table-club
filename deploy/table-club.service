@@ -1,0 +1,44 @@
+[Unit]
+Description=Table Club shared rooms
+After=network.target table-club-db.service
+Wants=table-club-db.service
+StartLimitIntervalSec=120
+StartLimitBurst=15
+
+[Service]
+Type=simple
+User=clubweb
+Group=clubweb
+SupplementaryGroups=clubdb
+WorkingDirectory=/srv/table-club/api
+Environment=NODE_ENV=production
+Environment=PORT=19371
+Environment=CLUB_ORIGIN=https://cogniflux.me
+Environment=GAME_PATHS=/srv/table-club/games.local.json
+Environment=PGHOST=/run/table-club-pg
+Environment=PGPORT=5448
+Environment=PGUSER=clubweb
+Environment=PGDATABASE=tableclub
+ExecStart=/srv/table-club/bin/node --max-old-space-size=180 server/main.mjs
+Restart=on-failure
+RestartSec=4
+TimeoutStopSec=25
+UMask=0077
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+PrivateDevices=yes
+InaccessiblePaths=/srv/table-club/admin /srv/table-club/postgres
+RestrictAddressFamilies=AF_INET AF_UNIX
+IPAddressDeny=any
+IPAddressAllow=localhost
+TasksMax=48
+MemoryHigh=240M
+MemoryMax=340M
+
+[Install]
+WantedBy=multi-user.target
