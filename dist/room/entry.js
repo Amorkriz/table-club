@@ -1,4 +1,5 @@
 import {turnFields,connectTurns} from './turn-options.js'
+import {defaultLevelField} from './splendor-options.js'
 import {view,$,t,tr,query,lang,escape,person,library,find,title,box,api,forms,actions,bar,btn,link,icon,pawn,submit,home,href,save,toast,opts} from './common.js'
 
 export const codePattern=/^T[A-HJ-NP-Z2-9]{7}$/
@@ -39,18 +40,20 @@ export function entry(joining,available){
     <label class="field">${t('房间码或邀请链接','Code or invite link')}<input name="code" autocomplete="off" placeholder="T7GQ4XK2" maxlength="300" required autocapitalize="characters" spellcheck="false"></label>
     ${submit(t('查找房间','Find room'),'join')}</form>${legacy}`:`<form data-form="create">${nameField()}
       ${game?.id==='rummy'?turnFields(t,{},true):''}
+      ${game?.id==='splendor'?defaultLevelField(t):''}
       <details><summary>${icon('tune')}${t('房间名和密码','Room name and password')}<small>${t('选填','Optional')}</small></summary>
       ${titleField()}${passwordField()}</details>${submit(t('开房，邀请朋友','Create room'),'add')}</form>`
   const target=href(joining?'new':'join')+(game?'&game='+game.id:'')
   invitation(game,game?tr(game.type):'TABLE CLUB',heading,sub,form+`<div class="center-links">${link(target,joining?t('我要开房','Host a room'):t('有房间码？加入房间','Have a code? Join a room'),'','bare')}
     ${game&&!joining?link('/'+game.slug+'/?legacy=1&lang='+lang,t('原版联机','Classic lobby'),'','bare'):''}</div>`)
   if(!joining&&game?.id==='rummy')connectTurns($('[data-form=create]'),t)
-  forms.create=async({name,title,password,turnSeconds,hints})=>{
+  forms.create=async({name,title,password,turnSeconds,hints,difficulty})=>{
     if(game&&!available.includes(game.id))throw Error('game')
     await updateName(name)
     const seats=Number(query.get('seats'))
     const result=await api('create',{game:game?.id,title,password,
-      ...(game?.id==='rummy'?{settings:{turnSeconds:Number(turnSeconds),hints:hints==='on'}}:{}),...(game?.id==='splendor'&&game.players.includes(seats)?{seats}:{})})
+      ...(game?.id==='rummy'?{settings:{turnSeconds:Number(turnSeconds),hints:hints==='on'}}:{}),
+      ...(game?.id==='splendor'?{settings:{difficulty},seats:game.players.includes(seats)?seats:undefined}:{})})
     save('room',result.code)
     location.replace('/room/'+result.code)
   }

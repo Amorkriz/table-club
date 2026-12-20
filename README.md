@@ -21,6 +21,7 @@
 
 - **邀请**　开房时确认预填昵称，房间名和密码可选。分享链接或以 T 开头的 8 位房间码。密码另发给朋友。原版房间可继续用原邀请，也可在「加入房间」里选择原游戏、输入旧码。
 - **入座**　每间房容纳 20 位真人，包含观众。电脑只占桌上座位。选游戏后再设座位上限和玩法，至少有一位真人入座，人数符合游戏规则即可开局。空座不影响主动观战。
+- **璀璨宝石**　建房时可选入门、标准、困难或化境。房主在「桌面设置」里能分别调整每个电脑座位，指定先手或随机先手。至少两人入座即可开局，也可点「补齐电脑并开始」。化境使用原版服务器推演，每步通常需 5–10 秒，多桌同时推演时会排队。
 - **下一局**　六款游戏均在开局时锁定阵容。后来者可以观战或排队。房主返回准备阶段时，在线候补按顺序入座，必要时接替电脑。换游戏会重置座位、电脑和玩法，保留成员、聊天和主动观战选择。
 - **找回房间**　暂时掉线可通过原链接重新进入。主动退出对局并确认电脑接管后，本局无法再拿回手牌。最后一人离开或整间房持续 24 小时无人活动，房间关闭。
 - **战绩**　新房间的记录在[个人页](https://cogniflux.me/room/me)查看。回放按本人当时的视角重建。中止对局可回看，不计胜负。[荣誉墙](https://cogniflux.me/room/honors)保留首次获得各项荣誉的对局。想跨设备保留身份，请在清除浏览器数据前绑定通行密钥。
@@ -31,6 +32,8 @@
 Table Club lets friends meet before choosing a game. **Host** opens a shared room. Hosting from a game lobby preselects that game. Send the room link or its eight-character code to friends and share any password separately. The same link works when you change games. Each player can switch languages independently.
 
 Up to 20 people can join, including spectators. Bots occupy seats. You can start with any supported player count and at least one human at the table. All six games have fixed lineups. Late arrivals can watch or queue for the next match. Returning to the lobby seats online players in queue order, replacing bots if necessary.
+
+**Splendor** offers Easy, Normal, Hard and Master bots. In **Table setup**, the host can set a different level for each seat and choose who starts. Play with two or more occupied seats or select **Fill with bots & start**. Master uses the original server search and usually takes 5–10 seconds per move. Simultaneous searches take turns.
 
 **Profile** contains match history, private replays, awards and friends. Save your guest profile with a passkey before clearing browser data. Rankings require opt-in and separate human-only games from games with bots. Original invites and solo play remain available. Previous standalone matches are not imported.
 

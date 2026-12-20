@@ -54,6 +54,7 @@ export function bar(section='',actions=''){
     <div class="bar-links">${actions}${btn('language',t('EN','中文'),'','bare language')}<a href="${href('me')}" aria-label="${t('我的记录','My profile')}" class="user-link">${pawn(person.avatar)}<span>${escape(person.name)}</span></a></div></div>`
 }
 export const errorText=k=>({
+  firstSeat:t('先手座位还空着，请补齐电脑或重新指定先手。','Fill the starting seat or choose another first player.'),
   session:t('登录已过期，请刷新页面。','Session expired. Reload this page.'),name:t('昵称需包含文字或数字，最长 12 个字。','Use a name with letters or numbers, up to 12 characters.'),
   title:t('房间名最长 32 个字。','Room names can be up to 32 characters.'),password:t('密码需为 4 至 48 位。','Use a password of 4–48 characters.'),
   locked:t('房间密码不正确。','Incorrect room password.'),full:t('房间已经满了。','The room is full.'),watch:t('你正在观战。','You’re watching.'),

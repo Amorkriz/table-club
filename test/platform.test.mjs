@@ -341,3 +341,102 @@ integration('rummy settings are host-only, locked at start and persisted across 
   assert.equal(resumed.game.turn,resumed.me)
   assert.equal(resumed.deadline,0)
 })
+
+test('Splendor supports four levels, keeps legacy defaults and validates seat choices',()=>{
+  assert.deepEqual(gameSettings('splendor'),{difficulty:'normal',first:'first'})
+  for(const difficulty of ['easy','normal','hard','master']){
+    const settings={difficulty,first:'random'}
+    assert.deepEqual(gameSettings('splendor',settings),settings)
+  }
+  for(const settings of [{difficulty:'expert'},{first:0},{first:5},{first:'2'},
+    {difficulties:'master'},{difficulties:[null,'unknown']},{difficulties:[null,1]},
+    {difficulties:[null,'easy','normal','hard','master']}])
+    assert.throws(()=>gameSettings('splendor',settings),/options/)
+})
+
+integration('Splendor fills bots atomically, runs the original Master worker and replays mixed levels',async()=>{
+  const [a,b]=await Promise.all(['Ruby','Onyx'].map(user))
+  const game='splendor',code=await create(a,{game,settings:{difficulty:'master'}})
+  const settings={difficulty:'master',first:2,difficulties:[null,null,'hard','easy']}
+  await room(b,code,'join')
+  await assert.rejects(room(b,code,'settings',{game,settings}),/host/)
+  await assert.rejects(room(b,code,'start',{game,fill:true}),/host/)
+  await assert.rejects(room(a,code,'settings',{game,settings,seats:3}),/options/)
+  await assert.rejects(room(a,code,'settings',{game,seats:2,settings:{first:3}}),/options/)
+  await room(a,code,'settings',{game,settings})
+  await room(a,code,'watch')
+  await assert.rejects(room(a,code,'start',{game,fill:true}),/absent/)
+  assert.equal((await get(a,code)).members.filter(p=>p.bot).length,0)
+  await room(a,code,'seat',{game,seat:1})
+  await room(a,code,'start',{game,fill:true})
+  const id=(await get(a,code)).match.id
+  await assert.rejects(room(a,code,'settings',{game,settings:{difficulty:'easy'}}),/active/)
+  const start=await board(pool,engines,a,id)
+  assert.equal(start.game.firstPlayer,1)
+  assert.deepEqual(start.players.map(p=>p.difficulty),[undefined,'master','hard','easy'])
+  assert.deepEqual(start.players.map(p=>p.name),['Ruby','AI 2','AI 3','AI 4'])
+  assert.deepEqual(start.game.players.map(p=>p.difficulty),start.players.map(p=>p.difficulty))
+  const engine=engines.splendor,load=file=>import(pathToFileURL(join(engine.root,file)))
+  const {DIFFICULTIES}=await load('rules.js')
+  const {levels}=await import('../dist/room/splendor-options.js')
+  assert.deepEqual(levels,DIFFICULTIES)
+  const initial=(await getMatch(pool,id)).state
+  const now=initial.next
+  const queue=new Map()
+  await processTick(pool,engines,code,now,queue)
+  assert.deepEqual([...queue],[[id,code]])
+  assert.equal((await get(b,code)).match.watch.rows[1].difficulty,'master')
+  assert.equal((await getMatch(pool,id)).seq,0)
+  let picked
+  const checked={...engines,splendor:{...engine,search:async s=>{
+    await room(b,code,'chat',{body:'Ready'})
+    return picked=await engine.search(s)
+  }}}
+  assert(await processTick(pool,checked,code,now))
+  assert(picked,'Master must return a move without falling back to Hard')
+  const next=await getMatch(pool,id)
+  assert.equal(next.state.game.masterPlayed,true)
+  assert.equal(next.state.game.turn,2)
+  assert.equal(next.state.next,now+2050)
+  const {applyAction}=await load('rules.js')
+  assert.deepEqual(next.state.game,canonical(applyAction(initial.game,picked)))
+  assert.equal(await processTick(pool,engines,code,now+10),undefined)
+  await room(a,code,'stop',{match:id,confirm:true})
+  const frame=(await replay(pool,engines,a,id,1)).frame
+  assert.equal(frame.game.masterPlayed,true)
+  assert.deepEqual(frame.players,start.players)
+  assert.deepEqual((await get(a,code)).settings,settings)
+  await room(a,code,'start',{game})
+  const nextId=(await get(a,code)).match.id
+  assert.deepEqual((await board(pool,engines,a,nextId)).players,start.players)
+  await room(a,code,'stop',{match:nextId,confirm:true})
+})
+
+integration('Splendor handles gaps and discards Master decisions after stop and restart',async()=>{
+  const game='splendor',a=await user('Topaz')
+  const code=await create(a,{game,settings:{first:3,difficulties:[null,'easy','master','hard']}})
+  await room(a,code,'bots',{game,count:3})
+  const seat2=(await get(a,code)).members.find(p=>p.seat===2)
+  await room(a,code,'remove',{target:seat2.id})
+  await room(a,code,'start',{game})
+  const match=(await get(a,code)).match.id
+  const view=await board(pool,engines,a,match)
+  assert.deepEqual(view.players.map(p=>p.difficulty),[undefined,'master','hard'])
+  assert.equal(view.game.firstPlayer,1)
+  const now=(await getMatch(pool,match)).state.next+100
+  let newId
+  const other={...engines,splendor:{...engines.splendor,search:async()=>{
+    await room(a,code,'stop',{match,confirm:true})
+    await room(a,code,'settings',{game,settings:{first:2}})
+    await assert.rejects(room(a,code,'start',{game}),/firstSeat/)
+    await room(a,code,'start',{game,fill:true},now-4000)
+    newId=(await get(a,code)).match.id
+    return {type:'take',gems:[1,1,1,0,0]}
+  }}}
+  assert.equal(await processTick(pool,other,code,now),undefined)
+  assert(newId&&newId!==match)
+  const next=await getMatch(pool,newId)
+  assert.equal(next.state.game.log.length,0)
+  assert.equal(next.seq,0)
+  await room(a,code,'stop',{match:newId,confirm:true})
+})

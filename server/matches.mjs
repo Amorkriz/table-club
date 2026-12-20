@@ -24,7 +24,7 @@ export async function start(db,engines,r,members,now) {
   let host=lineup.findIndex(p=>p.user_id===r.host_id)
   if(host===-1)host=lineup.findIndex(p=>!p.bot)
   const state={code:r.code,version:1,settings:r.settings,host,seats:distinctNames(lineup),next:null}
-  a.init(state,now)
+  a.init(state,now,lineup.map(p=>p.seat))
   const {id}=await one(db,`INSERT INTO matches(room_code,game_id,settings,engine_version,status,state,next_at)
     VALUES($1,$2,$3,$4,'playing',$5,$6) RETURNING id`,[r.code,r.game_id,r.settings,a.hash,state,due(state)])
   for(const [i,p] of lineup.entries())await db.query(`INSERT INTO match_players(match_id,seat,user_id,name,avatar)
@@ -58,7 +58,7 @@ export async function change(db,engines,r,m,now,event){
   let {seat,op,data}=event,action
   if(op==='clock'){
     check(state.next && now>=state.next,'stale',409)
-    ;[seat,action]=a.tick(state,now)
+    ;[seat,action]=a.tick(state,now,event.decision)
   }else if(op==='takeover'){
     check(state.seats[seat]&&!state.seats[seat].bot)
     state.seats[seat].bot=true

@@ -1,4 +1,5 @@
 import {durations,defaultSeconds} from '../dist/room/turn-options.js'
+import {levels} from '../dist/room/splendor-options.js'
 import {readFile} from 'node:fs/promises'
 import {createHash} from 'node:crypto'
 import {join} from 'node:path'
@@ -25,7 +26,15 @@ export function gameSettings(id,b={}) {
   check(validGame(id) && b && typeof b==='object','options')
   switch(id){
     case 'tide':return {format:choice(b.format,Object.keys(variants))}
-    case 'splendor':return {difficulty:choice(b.difficulty,['normal','easy','hard']),first:choice(b.first,['first','random'])}
+    case 'splendor':{
+      const difficulty=choice(b.difficulty??'normal',levels)
+      const first=choice(b.first,['first','random',1,2,3,4])
+      const {difficulties}=b
+      if(difficulties===undefined)return {difficulty,first}
+      check(Array.isArray(difficulties)&&difficulties.length>=2&&difficulties.length<=4&&
+        difficulties.every(v=>v===null||levels.includes(v)),'options')
+      return {difficulty,first,difficulties}
+    }
     case 'rummy':{
       const {turnSeconds=defaultSeconds,hints=true}=b
       check(durations.includes(turnSeconds)&&typeof hints==='boolean','options')
@@ -50,7 +59,7 @@ export async function loadGames(paths) {
     if(!root)continue
     const load=file=>import(pathToFileURL(join(root,file)).href)
     const {default:make}=await import('./adapters/'+(id==='incan'?'inca':id)+'.mjs')
-    const adapter=await make(load)
+    const adapter=await make(load,root)
     const hash=createHash('sha256')
     for(const file of sources[id])hash.update(await readFile(join(root,file)))
     const dir=['rummy','splendor'].includes(id)?root:join(root,'public')

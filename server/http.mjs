@@ -65,6 +65,7 @@ async function localAsset(res,path,engines) {
   if(['rummy','splendor'].includes(id)){
     const files=['index.html','app.js','style.css','styles.css','motion.css','icons.js','reward.css','offline.css','tutorial.css','rules.js','sound.js',
       'cards.js','feedback.js','offline.js','opportunities.js','online.js','reward.js','tutorial.js','tiles.js','manifest.webmanifest','film-cache.js','service-worker.js']
+    if(id==='splendor')files.push('master-worker.js','master.js','master-search.js','master-actions.js')
     check([...files,...common].includes(name)||name.startsWith('assets/'),'missing',404)
   }
   return serve(res,shared?a.root:a.dir,name)

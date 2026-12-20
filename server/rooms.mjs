@@ -14,6 +14,11 @@ function configure(r,b) {
   const max=maxSeats(r.game_id,r.settings)
   r.seats=b.seats??max
   check(Number.isInteger(r.seats)&&r.seats>=library[r.game_id].players[0]&&r.seats<=max,'options')
+  if(r.game_id==='splendor'){
+    const {first,difficulties}=r.settings
+    check(typeof first!=='number'||first<=r.seats,'options')
+    check(!difficulties||difficulties.length===r.seats,'options')
+  }
 }
 export async function createRoom(pool,engines,user,input) {
   const r={host_id:user.id,game_id:null,seats:null,settings:{}}
@@ -52,6 +57,15 @@ async function save(db,r){
 function emptySeat(r,members){
   for(let i=1;i<=r.seats;i++)if(!members.some(p=>p.seat===i))return i
   return null
+}
+async function addBots(db,r,members,count){
+  for(let j=0;j<count;j++){
+    const seat=emptySeat(r,members)
+    check(seat,'occupied',409)
+    const p=await one(db,`INSERT INTO room_members(room_code,mode,seat,bot_name) VALUES($1,'seated',$2,$3) RETURNING *`,
+      [r.code,seat,'AI '+seat])
+    members.push({...p,name:p.bot_name,avatar:(seat+5)%12,bot:true,online:true})
+  }
 }
 async function setMode(db,p,mode,seat=null){
   await db.query(`UPDATE room_members SET mode=$2,seat=$3,queued_at=CASE WHEN $2='queued' THEN clock_timestamp() END
@@ -180,13 +194,7 @@ export async function mutateRoom(pool,engines,user,code,b,now=Date.now()){
       case 'bots':{
         requireHost();idle();fresh();check(r.game_id,'game')
         check(Number.isInteger(b.count)&&b.count>=1&&b.count<=r.seats)
-        for(let j=0;j<b.count;j++){
-          const seat=emptySeat(r,members)
-          check(seat,'occupied',409)
-          const p=await one(db,`INSERT INTO room_members(room_code,mode,seat,bot_name) VALUES($1,'seated',$2,$3) RETURNING *`,
-            [code,seat,'AI '+seat])
-          members.push({...p,bot:true})
-        }
+        await addBots(db,r,members,b.count)
         break
       }
       case 'remove':
@@ -206,6 +214,10 @@ export async function mutateRoom(pool,engines,user,code,b,now=Date.now()){
         break
       case 'start':
         requireHost();fresh();idle()
+        if(b.fill===true){
+          check(r.game_id==='splendor','options')
+          await addBots(db,r,members,r.seats-members.filter(p=>p.seat).length)
+        }
         await start(db,engines,r,members,now);break
       case 'return':
         requireHost();current()
@@ -278,36 +290,66 @@ async function roomView(db,engines,user,r){
   return {code,revision:r.revision,title:r.title,locked:!!r.secret,host:r.host_id,game,capacity:r.capacity,
     seats:r.seats,rules,settings:r.settings,me:me.id,members,messages,match,available:Object.keys(engines)}
 }
-export async function processTick(pool,engines,code,now=Date.now()) {
-  return transaction(pool,async db=>{
-    const r=await one(db,'SELECT * FROM rooms WHERE code=$1 AND closed_at IS NULL FOR UPDATE SKIP LOCKED',[code])
-    if(!r?.match_id)return
+export async function processTick(pool,engines,code,now,queue,expectedMatch) {
+  const advance=prepared=>transaction(pool,async db=>{
+    const clock=now??Date.now()
+    const lock=prepared?'FOR UPDATE':'FOR UPDATE SKIP LOCKED'
+    const r=await one(db,'SELECT * FROM rooms WHERE code=$1 AND closed_at IS NULL '+lock,[code])
+    if(!r?.match_id||(expectedMatch&&expectedMatch!==r.match_id))return
     const m=await getMatch(db,r.match_id)
-    if(!m?.next_at||m.next_at.getTime()>now||m.status!=='playing')return
-    await change(db,engines,r,m,now,{op:'clock'})
+    if(!m?.next_at||m.next_at.getTime()>clock||m.status!=='playing')return
+    if(prepared){
+      // The host may have stopped the match, restarted, or replaced a player.
+      if(m.id!==prepared.id||m.seq!==prepared.seq)return
+    }else if(engines[m.game_id]?.needsSearch?.(m.state)){
+      if(queue){queue.set(m.id,code);return}
+      return m
+    }
+    await change(db,engines,r,m,clock,{op:'clock',decision:prepared?.decision})
     await save(db,r)
     return true
   })
+  const m=await advance()
+  if(!m?.state)return m
+  // No row lock or database connection is held while the worker thinks.
+  const decision=await engines[m.game_id].search(m.state)
+  return advance({id:m.id,seq:m.seq,decision})
 }
 export function scheduler(pool,engines){
-  let running=false,n=0
+  let running=false,n=0,searching=false,closed=false
+  // Keep one slot for expensive searches on the shared host. Queue identifiers
+  // only, so a replacement match in the same room can still run its timers.
+  const waiting=new Map()
+  async function progress(code,queue,match){
+    try{await processTick(pool,engines,code,undefined,queue,match)}
+    catch(err){
+      console.error('Cannot progress table',err.code||err.message)
+      await pool.query(`UPDATE matches SET next_at=now()+interval '15 seconds' WHERE room_code=$1 AND next_at<=now()`,[code])
+    }
+  }
+  async function drain(){
+    if(searching)return
+    searching=true
+    try{
+      for(const [id,code] of waiting){
+        if(closed)break
+        try{await progress(code,null,id)}finally{waiting.delete(id)}
+      }
+    }finally{searching=false}
+  }
   const timer=setInterval(async()=>{
     if(running)return
     running=true
     try{
-      const rooms=await rows(pool,`SELECT room_code FROM matches WHERE next_at<=now() ORDER BY next_at LIMIT 12`)
-      for(const {room_code:code} of rooms){
-        try{await processTick(pool,engines,code)}
-        catch(err){
-          console.error('Cannot progress table',err.code||err.message)
-          await pool.query(`UPDATE matches SET next_at=now()+interval '15 seconds' WHERE room_code=$1 AND next_at<=now()`,[code])
-        }
-      }
+      const rooms=await rows(pool,`SELECT room_code FROM matches WHERE next_at<=now()
+        AND NOT(id=ANY($1::uuid[])) ORDER BY next_at LIMIT 12`,[[...waiting.keys()]])
+      for(const {room_code:code} of rooms)await progress(code,waiting)
+      if(waiting.size)drain().catch(err=>console.error('Search queue failure',err.code))
       if(++n%240===0)await housekeeping(pool)
     }catch(err){console.error('Clock failure',err.code)}finally{running=false}
   },400)
   timer.unref()
-  return ()=>clearInterval(timer)
+  return ()=>{closed=true;clearInterval(timer)}
 }
 export async function housekeeping(pool) {
   await pool.query('DELETE FROM sessions WHERE expires_at<now()')

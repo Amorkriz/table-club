@@ -1,4 +1,5 @@
 import {t,tr,escape as esc,icon,pawn,en} from './common.js'
+import {levelName} from './splendor-options.js'
 
 const labels={
   start:['开局','Opening'],abort:['中止','Stopped'],takeover:['电脑接管','Bot takeover'],vote:['投票','Vote'],reveal:['翻牌','Reveal'],
@@ -43,8 +44,9 @@ export function spectate(game,watch){
   return `<div class="watch-board"><div class="line"><strong>${round}</strong><span>${phase}</span></div>${surface(game,w.board)}</div>
     <div class="watch-rows">${order.map(i=>{
       const p=w.rows[i]
-      return `<div class="watch-row ${w.active.includes(i)?'acting':''}">${pawn(p.avatar)}<span><b>${esc(p.name)}</b>
-        ${w.active.includes(i)?`<i>${t('行动中','Playing')}</i>`:''}<small>${hand(game,p)}</small></span>
+      const difficulty=game==='splendor'&&p.bot&&p.difficulty
+      return `<div class="watch-row ${w.active.includes(i)?'acting':''}">${pawn(p.avatar)}<span><b>${esc(p.name)}${difficulty?' · '+levelName(t,difficulty):''}</b>
+        ${w.active.includes(i)?`<i>${difficulty==='master'?t('推演中','Thinking'):t('行动中','Playing')}</i>`:''}<small>${hand(game,p)}</small></span>
         <strong>${p.score??''}</strong></div>`
     }).join('')}</div>`
 }

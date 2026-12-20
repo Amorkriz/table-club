@@ -136,6 +136,7 @@ Object.assign(actions,{
   random:()=>choose(window.clubCatalog.draw(library.filter(g=>room.available.includes(g.id))).game.id),
   settings:()=>tableOptions(room),edit:()=>editRoom(room),
   seat:n=>send('seat',n?{seat:Number(n)}:{}),bot:()=>send('bots',{count:1}),
+  fillStart:()=>send('start',{fill:true}),
   watch:()=>send('watch'),queue:()=>send('queue'),start:()=>send('start'),return:()=>{insist();return send('return')},
   endPrompt:()=>ask(t('提前结束本局？','End this match?'),t('所有人会回到等待区。这局可以回放，不计入胜场和荣誉。','Everyone will return to the room. The replay stays, with no wins or awards.'),'end',t('结束本局','End match')),
   end:()=>{insist();return send('stop',{confirm:true})},
@@ -160,6 +161,12 @@ Object.assign(actions,{
 })
 for(const key of ['transfer','takeover','remove'])actions[key]=target=>{insist();return send(key,{target})}
 forms.settings=({seats,...settings})=>{
+  if(room.game==='splendor'){
+    const difficulties=Array.from({length:Number(seats)},(_,i)=>settings['bot'+(i+1)]||null)
+    const first=Number(settings.first)||settings.first
+    return send('settings',{seats:Number(seats),settings:{difficulty:settings.difficulty,first,
+      ...(difficulties.some(Boolean)?{difficulties}:{})}})
+  }
   if(settings.rounds){
     settings.rounds=Number(settings.rounds)
     settings.turnSeconds=Number(settings.turnSeconds)
