@@ -267,3 +267,37 @@ integration('room capacity counts people, seats count players, observers can hos
   await assert.rejects(board(pool,engines,a,match.id),/watch/)
   await room(a,code,'stop',{match:match.id,confirm:true})
 })
+
+integration('a late spectator never sees the previous match with a seat from the next lineup',async()=>{
+  const a=await user('Host'),b=await user('Next')
+  const game='splendor',code=await create(a,{game,seats:2})
+  await room(a,code,'bots',{game,count:1})
+  await room(b,code,'join')
+  await room(a,code,'start',{game})
+  const match=(await get(a,code)).match.id
+  await room(b,code,'queue',{match})
+  // Finish on a different connection after the poll reads its first row,
+  // before it has had a chance to fetch the members or the game state.
+  let finished=false
+  const intercept=conn=>async (sql,params)=>{
+    const response=await conn.query(sql,params)
+    if(!finished&&response.rows[0]?.match_id===match){
+      finished=true
+      await room(a,code,'stop',{match,confirm:true})
+    }
+    return response
+  }
+  const reads={query:intercept(pool),connect:async()=>{
+    const conn=await pool.connect()
+    return {query:intercept(conn),release:()=>conn.release()}
+  }}
+  const before=await readRoom(reads,engines,b,code,0)
+  assert(finished)
+  assert.equal(before.match.status,'playing')
+  assert.equal(before.match.participant,false)
+  assert.equal(actor(before,b).mode,'queued')
+  const after=await readRoom(pool,engines,b,code,before.revision)
+  assert.equal(after.match,null)
+  assert.equal(actor(after,b).mode,'seated')
+  assert(after.revision>before.revision)
+})

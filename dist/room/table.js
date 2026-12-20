@@ -4,7 +4,7 @@ import {chime,toggle,audible} from './sound.js'
 import {mount,unmount} from './frame.js'
 import {spectate} from './watch.js'
 
-let room,refreshTimer,mode='',lastGame='',lastRead,dialogMatch,failures=0,ticks=0,requestNo=0,offline=false
+let room,refreshTimer,mode='',lastGame='',lastRead,dialogMatch,failures=0,ticks=0,requestNo=0,offline=false,suspended=false
 const unfinished=()=>room.match?.status==='playing'
 const inviteURL=()=>location.origin+'/room/'+room.code
 const me=()=>own(room)
@@ -17,10 +17,12 @@ function change(el,html){
 }
 function schedule(){
   clearTimeout(refreshTimer)
+  if(suspended)return
   const normal=document.hidden?8000:room.match?790:1450
   refreshTimer=setTimeout(refresh,Math.min(16000,normal*(1+failures)))
 }
 async function refresh(full=false){
+  if(suspended)return
   const stamp=++requestNo
   try{
     const next=await api('room?code='+room.code+((full||++ticks%7===0)?'':'&since='+room.revision))
@@ -268,7 +270,18 @@ export function openRoom(initial){
   room=initial
   paint(initial)
   schedule()
-  document.addEventListener('visibilitychange',()=>refresh(true))
-  window.addEventListener('pageshow',event=>{if(event.persisted)refresh(true)})
+  // WebKit fires visibilitychange while discarding a document. A new request
+  // there is immediately cancelled. Re-sync only when the page comes back.
+  document.addEventListener('visibilitychange',()=>document.hidden?schedule():refresh(true))
+  window.addEventListener('pagehide',()=>{
+    suspended=true
+    requestNo++
+    clearTimeout(refreshTimer)
+  })
+  window.addEventListener('pageshow',event=>{
+    if(!event.persisted)return
+    suspended=false
+    refresh(true)
+  })
   window.addEventListener('online',()=>refresh(true))
 }

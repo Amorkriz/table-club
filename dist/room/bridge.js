@@ -58,7 +58,9 @@
       return {ok:true,json:async()=>({state:next})}
     }catch(e){
       if(!previous)host.failed(e.message)
-      return {ok:false,status:409,json:async()=>({error:e.message})}
+      // Sync errors retry on the regular clock. A 409 would cause the
+      // native client to request a closed board again every 50 ms.
+      return {ok:false,status:op==='sync'?503:409,json:async()=>({error:e.message})}
     }
   }
   // Room-level controls always refer to the shared URL and current host.

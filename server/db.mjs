@@ -8,10 +8,10 @@ export function createPool() {
   pool.on('error', err => console.error('DB connection lost', err.code))
   return pool
 }
-export async function transaction(pool, fn) {
+export async function transaction(pool, fn, {readSnapshot=false}={}) {
   const client=await pool.connect()
   try {
-    await client.query('BEGIN')
+    await client.query(readSnapshot?'BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY':'BEGIN')
     const result=await fn(client)
     await client.query('COMMIT')
     return result

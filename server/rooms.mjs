@@ -240,15 +240,31 @@ export async function mutateRoom(pool,engines,user,code,b,now=Date.now()){
     return {ok:true}
   })
 }
-export async function readRoom(db,engines,user,code,since) {
-  const r=await loadRoom(db,code)
-  const membership=await one(db,'SELECT * FROM room_members WHERE room_code=$1 AND user_id=$2',[code,user.id])
-  if(!membership)return {preview:true,code,locked:!!r.secret,game:r.secret?null:r.game_id}
-  if(Date.now()-membership.last_seen.getTime()>13000)await db.query('UPDATE room_members SET last_seen=now() WHERE id=$1',[membership.id])
-  if(since===r.revision)return {unchanged:true,revision:r.revision}
+export async function readRoom(pool,engines,user,code,since) {
+  check(validCode(code),'missing',404)
+  // A poll must see the lineup, match and room revision at the same instant.
+  // Returning to the lobby can seat a spectator while we are reading.
+  let heartbeat
+  const view=await transaction(pool,async db=>{
+    const r=await one(db,`SELECT r.*,p.id member_id,p.last_seen<now()-interval '13 seconds' AS due
+      FROM rooms r LEFT JOIN room_members p ON p.room_code=r.code AND p.user_id=$2
+      WHERE r.code=$1 AND r.closed_at IS NULL`,[code,user.id])
+    check(r,'missing',404)
+    if(!r.member_id)return {preview:true,code,locked:!!r.secret,game:r.secret?null:r.game_id}
+    if(r.due)heartbeat=r.member_id
+    if(since===r.revision)return {unchanged:true,revision:r.revision}
+    return roomView(db,engines,user,r)
+  },{readSnapshot:true})
+  if(heartbeat)await pool.query(`UPDATE room_members SET last_seen=now()
+    WHERE id=$1 AND last_seen<now()-interval '13 seconds'`,[heartbeat])
+  return view
+}
+async function roomView(db,engines,user,r){
+  const {code}=r
   const members=await getMembers(db,code)
   const me=members.find(p=>p.user_id===user.id)
   check(me,'member',403)
+  me.online=true;me.away=false
   const m=await getMatch(db,r.match_id)
   const game=r.game_id
   const count=members.filter(p=>p.seat).length
