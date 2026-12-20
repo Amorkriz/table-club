@@ -8,11 +8,12 @@ import {cookieInfo,getUser,guest,editProfile,keyOptions,verifyKey,me,past,friend
 import {createRoom,mutateRoom,readRoom} from './rooms.mjs'
 import {board} from './matches.mjs'
 import {replay} from './history.mjs'
+import {sharedReplay} from './shared-replay.mjs'
 const dist=fileURLToPath(new URL('../dist',import.meta.url))
 const allowedTypes={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8',
   '.svg':'image/svg+xml','.jpg':'image/jpeg','.png':'image/png','.webp':'image/webp','.woff2':'font/woff2',
   '.ttf':'font/ttf','.ico':'image/x-icon','.webmanifest':'application/manifest+json','.json':'application/json'}
-const rateLimits={new:12,guests:48,unlock:45,chat:60,auth:40,turns:360,ops:180,requests:2200}
+const rateLimits={new:12,guests:48,unlock:45,chat:60,auth:40,turns:360,ops:180,requests:2200,replays:60}
 function limiter() {
   const seen=new Map()
   let reset=Date.now()+60_000
@@ -111,6 +112,10 @@ export function app({pool,engines,origin,local=false}){
     const digest=cookie.digest(req)
     const user=await getUser(pool,digest)
     const route=path.slice('/club-api/'.length)
+    if(!post&&route==='shared-replay'){
+      limit(ip,'replays')
+      return json(res,await sharedReplay(pool,uuid(input.id),user))
+    }
     if(post&&route==='session'){
       if(user)return json(res,{user,available:Object.keys(engines)})
       limit(ip,'guests')

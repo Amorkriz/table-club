@@ -1,7 +1,14 @@
-import {view,route,lang,t,href,home,link,person,api,errorText,bar,read,save} from './common.js'
+import {view,route,query,lang,t,href,home,link,person,api,errorText,bar,read,save} from './common.js'
 import {entry,preview,codePattern} from './entry.js'
 
 async function start(){
+  // A replay link works in a fresh browser without creating a guest profile.
+  if(route==='replay'&&query.get('id')){
+    const data=await api('shared-replay?id='+encodeURIComponent(query.get('id')))
+    if(data.shared&&!(data.participant&&query.get('view')==='me')){
+      return (await import('./gem-replay.js')).openGemReplay(data)
+    }
+  }
   let name
   try{name=sessionStorage.getItem('tableclub.draft');sessionStorage.removeItem('tableclub.draft')}catch{}
   const draft=name&&/^[^<>\p{Cc}\p{Cf}\p{Cs}]{1,12}$/u.test(name)&&/[\p{L}\p{N}]/u.test(name)?name:undefined

@@ -90,7 +90,7 @@ async function past(){
     <div class="selectors">
     ${filter('game',t('游戏','Game'),[['',t('全部游戏','All games')],...games()],game)}
     ${list.length?filter('friend',t('同桌','Played with'),[['',t('所有玩家','Everyone')],...list.map(p=>[p.id,p.name])],friend):''}</div>
-    <p class="muted">${t('记录统一房间内的对局。回放仅显示当时你能看到的信息。','Matches from shared rooms. Each replay shows your own view at the time.')}</p>
+    <p class="muted">${t('已完赛的璀璨宝石可分享匿名上帝视角回放。其他回放仅限参赛者查看自己的视角。','Share anonymous full-table replays of completed Splendor matches. Other replays are private to each participant.')}</p>
     ${history.slice(0,12).map(historyRow).join('')||empty(t('还没有对局','No matches here'),t('结束的对局会自动归档。','Completed matches will appear automatically.'))}
     <div class="actions">${page?link(url+(page-1),t('上一页','Previous'),'back'):''}${history.length>12?link(url+(page+1),t('下一页','Next'),'right'):''}</div></section>`
 }
@@ -123,7 +123,10 @@ Object.assign(actions,{
     const m=history.find(x=>x.id===id)
     show('match',title(m.game_id),`<p>${date(m.started_at)} · ${duration(m)} · ${m.room_code}</p>
     <div class="ranks">${m.roster.map(p=>`<div class="rank-row">${pawn(p.avatar)}<span>${esc(p.name)}</span>${p.won?icon('cup'):''}<strong>${p.score??'—'}</strong></div>`).join('')}</div>
-    ${link(replayLink(m.id),t('回放我的视角','Replay my view'),'play','green fill')}`)
+    ${m.game_id==='splendor'&&m.status==='finished'
+      ?link(replayLink(m.id),t('上帝视角回放','Full table replay'),'play','green fill')+
+       link(replayLink(m.id)+'&view=me',t('回放我的视角','Replay my view'),'person','bare fill')
+      :link(replayLink(m.id),t('回放我的视角','Replay my view'),'play','green fill')}`)
   },
   friendInfo:id=>{
     const f=data.friends.find(x=>x.id===id)

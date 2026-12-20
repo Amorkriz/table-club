@@ -13,7 +13,9 @@ export async function openReplay(){
   document.title=t('我的回放','My replay')+' · '+name
   document.body.classList.add('playing','replaying')
   $('#top').innerHTML=`<div class="play-bar">
-    ${link(href('past'),t('回放','Replay'),'back','bare small')}<b>${name}</b>
+    ${info.game_id==='splendor'&&info.status==='finished'
+      ?link('/room/replay?id='+id,t('上帝视角','Full table'),'eye','bare small')
+      :link(href('past'),t('回放','Replay'),'back','bare small')}<b>${name}</b>
     <div class="play-tools">${btn('language',t('EN','中文'),'','bare small')}${btn('timeline',t('时间线','Timeline'),'time','small')}</div></div>`
   view.innerHTML=`<div id="board-holder"></div>
   <section class="replay-foot">

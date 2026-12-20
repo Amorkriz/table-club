@@ -11,6 +11,8 @@ import {guest,me,past,editProfile,friendship,leaderboard} from '../server/player
 import {createRoom,readRoom,mutateRoom,processTick,housekeeping} from '../server/rooms.mjs'
 import {getMatch,board,distinctNames} from '../server/matches.mjs'
 import {diff,patch,replay,restore,recordable,canonical} from '../server/history.mjs'
+import {sharedReplay} from '../server/shared-replay.mjs'
+import {app} from '../server/http.mjs'
 
 test('one table cap, legal player counts, late entry policy and variants',()=>{
   const rules=seatRules(library.ninja,3,11)
@@ -86,6 +88,7 @@ integration('join before selecting, password check, racing seats, watching and s
   await room(viewer,code,'watch')
   await room(a,code,'start',{game})
   const live=await get(viewer,code),id=live.match.id
+  assert.deepEqual(await sharedReplay(pool,id,a),{shared:false})
   assert.equal(live.match.participant,false)
   await assert.rejects(room(viewer,code,'seat',{game}),/active/)
   await assert.rejects(board(pool,engines,viewer,id),/watch/)
@@ -105,6 +108,7 @@ integration('join before selecting, password check, racing seats, watching and s
   assert.equal(switched.members.filter(x=>x.seat).length,0)
   assert.equal(actor(switched,viewer).mode,'watching')
   assert.equal((await past(pool,a,{}))[0].status,'aborted')
+  assert.deepEqual(await sharedReplay(pool,id),{shared:false})
   await assert.rejects(replay(pool,engines,viewer,id,0),/missing/)
   assert.equal((await me(pool,a)).stats.length,0)
   await friendship(pool,a,{other:b.id})
@@ -198,6 +202,28 @@ for(const game of ['incan','tide','wonders','ninja','splendor','rummy'])integrat
   const last=await replay(pool,engines,a,match,end.match.seq,true)
   assert.equal(last.timeline.length,captures.length)
   await assert.rejects(replay(pool,engines,v,match,0),/missing/)
+  const shared=await sharedReplay(pool,match)
+  if(game!=='splendor')assert.deepEqual(shared,{shared:false})
+  else{
+    assert.equal(shared.frames.length,captures.length)
+    assert.equal(shared.participant,false)
+    assert.equal((await sharedReplay(pool,match,a)).participant,true)
+    for(const [i,{game:g}] of captures.entries()){
+      const f=shared.frames[i]
+      assert.equal(f.turn,g.turn)
+      assert.equal(f.round,g.round)
+      assert.equal(f.move.type,i?g.log.at(-1).action.type:'start')
+      assert.deepEqual(f.winners,g.winners)
+      assert.deepEqual(f.bank,g.bank)
+      assert.deepEqual(f.nobles,g.nobles.map(x=>x.id))
+      assert.deepEqual(f.market,g.market.map(row=>row.map(c=>c?.id??null)))
+      assert.deepEqual(f.decks,g.decks.map(row=>row.map(c=>c.id).reverse()))
+      for(const [seat,p] of g.players.entries()){
+        for(const key of ['gems','bonus','score'])assert.deepEqual(f.players[seat][key],p[key])
+        for(const key of ['reserved','cards','nobles'])assert.deepEqual(f.players[seat][key],p[key].map(c=>c.id))
+      }
+    }
+  }
   for(const [i,state] of captures.entries()){
     assert.deepEqual(await restore(pool,match,i),state)
   }
@@ -439,4 +465,66 @@ integration('Splendor handles gaps and discards Master decisions after stop and 
   assert.equal(next.state.game.log.length,0)
   assert.equal(next.seq,0)
   await room(a,code,'stop',{match:newId,confirm:true})
+})
+
+integration('only completed Splendor links expose all cards without names, room metadata or a guest session',async t=>{
+  const game='splendor',credential=await guest(pool,{name:'PrivateHost'}),a=credential.user
+  const b=await user('PrivatePeer'),code=await create(a,{game,title:'DoNotDisclose',password:'hidden'})
+  await room(b,code,'join',{password:'hidden'})
+  await room(b,code,'seat',{game,seat:2})
+  await room(a,code,'chat',{body:'SecretMessage'})
+  await room(a,code,'start',{game,fill:true})
+  const match=(await get(a,code)).match.id
+  const server=app({pool,engines,origin:'http://localhost',local:true})
+  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve))
+  t.after(()=>new Promise(resolve=>server.close(resolve)))
+  const request=(path,headers)=>fetch('http://127.0.0.1:'+server.address().port+'/club-api/'+path,{headers})
+  const path='shared-replay?id='+match
+  const cookie={cookie:'club-local='+credential.key}
+  assert.deepEqual(await (await request(path+'&status=finished&game=splendor',cookie)).json(),{shared:false})
+  assert.equal((await request('shared-replay?id=invalid')).status,400)
+  assert.deepEqual(await (await request('shared-replay?id=00000000-0000-4000-8000-000000000000')).json(),{shared:false})
+  const first=await getMatch(pool,match)
+  const top=first.state.game.decks[0].at(-1).id
+  await room(a,code,'turn',{match,command:'action',data:{version:first.state.version,action:{type:'reserve',level:1}}})
+  await room(b,code,'watch',{match,confirm:true})
+  let now=Date.now()
+  for(let i=0;i<400;i++){
+    const m=await getMatch(pool,match)
+    if(m.status==='finished')break
+    if(m.state.next)await processTick(pool,engines,code,now=m.state.next+1)
+    else{
+      const [command,data]=await humanMove(game,m.state)
+      await room(a,code,'turn',{match,command,data},now+=5)
+    }
+  }
+  await room(a,code,'return',{match})
+  await room(a,code,'game',{game:'ninja'})
+  const guests=async()=>one(pool,'SELECT count(*) FROM sessions')
+  const before=await guests()
+  const response=await request(path)
+  assert.equal(response.status,200)
+  assert.equal(response.headers.get('set-cookie'),null)
+  assert.match(response.headers.get('cache-control'),/no-store/)
+  const data=await response.json()
+  assert.equal(data.shared,true)
+  assert.equal(data.participant,false)
+  assert.equal(data.frames[0].decks[0][0],top)
+  assert.equal(data.frames[1].move.card,top)
+  assert.equal(data.frames[1].move.blind,true)
+  assert.deepEqual(data.frames[1].players[0].reserved,[top])
+  assert.equal(data.frames[2].move.type,'takeover')
+  assert.equal(data.frames[2].players[1].ai,true)
+  assert(data.frames.at(-1).winners.length)
+  const raw=JSON.stringify(data)
+  for(const secret of [a.id,b.id,match,code,a.name,b.name,'SecretMessage','DoNotDisclose','hidden',credential.key])
+    assert(!raw.includes(secret))
+  assert.doesNotMatch(raw,/"(name|code|avatar|id|user_id|seed|log|at|text|host|started_at|ended_at|settings|seats|room_code|messages)":/)
+  assert.deepEqual(await (await request(path,cookie)).json(),{...data,participant:true})
+  assert.deepEqual(await guests(),before)
+  assert.equal((await request('replay?id='+match)).status,401)
+  const personal=await (await request('replay?id='+match+'&step=1',cookie)).json()
+  assert.equal(personal.frame.game.players[0].name,a.name)
+  assert(personal.frame.game.decks.flat().every(x=>x===null))
+  await assert.rejects(replay(pool,engines,b,match,2),/invalid/)
 })

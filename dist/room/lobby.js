@@ -164,5 +164,7 @@ export function editRoom(r){
 export function results(r){
   return `<div class="ranks">${r.match.results.map(p=>`<div class="rank-row"><b class="place">${p.won?icon('cup'):p.place}</b>${pawn(p.avatar)}
     <span>${esc(p.name)}${p.took_over?t(' · 托管',' · Bot takeover'):''}</span><b>${p.score}</b></div>`).join('')}</div>
-    ${r.match.participant?link('/room/replay?id='+r.match.id,t('查看我的回放','My replay'),'time','small'):''}`
+    ${r.game==='splendor'&&r.match.status==='finished'
+      ?link('/room/replay?id='+r.match.id,t('上帝视角回放','Full table replay'),'play','small')
+      :r.match.participant?link('/room/replay?id='+r.match.id,t('查看我的回放','My replay'),'time','small'):''}`
 }
